@@ -1502,12 +1502,15 @@ function calculateIMT() {
 }
 
  $(document).ready(function() {
-    // Initialize DataTable
-    $('#dataTable').DataTable({
-        "language": {
-            "url": "//cdn.datatables.net/plug-ins/1.10.20/i18n/Indonesian.json"
-        }
-    });
+    // DataTables cannot initialize a body row that uses colspan for the empty state.
+    var $resultsTable = $('#dataTable');
+    if ($resultsTable.find('tbody tr').length && !$resultsTable.find('tbody td[colspan]').length) {
+        $resultsTable.DataTable({
+            "language": {
+                "url": "//cdn.datatables.net/plug-ins/1.10.20/i18n/Indonesian.json"
+            }
+        });
+    }
     if ($('#pendingTable').length) {
         $('#pendingTable').DataTable({
             "language": {
