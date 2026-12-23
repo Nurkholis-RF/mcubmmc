@@ -187,7 +187,7 @@ $format_test_value = function ($test, $key, $unit) use ($data, $summary, $escape
                         <?= $previous_recommendation !== '' ? 'Edit Rekomendasi Dokter Spesialis Okupasi' : 'Rekomendasi Dokter Spesialis Okupasi' ?>
                     </div>
                     <div class="card-body">
-                        <p class="small text-muted" id="recommendationReviewHint">Tinjau seluruh hasil pemeriksaan pada panel pratinjau untuk mengaktifkan rekomendasi.</p>
+                        <p class="small text-muted" id="recommendationReviewHint">Untuk mengaktifkan kolom rekomendasi dan tombol simpan, gulir panel hasil pemeriksaan di sebelah kiri hingga paling bawah.</p>
                         <?php if ($previous_recommendation !== ''): ?>
                             <div class="alert alert-secondary">
                                 <strong>Rekomendasi sebelumnya</strong>
