@@ -69,39 +69,104 @@ if (!$data) {
 }
 
 $age = napfaAgeAtDate($data['tgl_lahir'], $data['tanggal_test'], $data['umur']);
+$tests = [
+    ['Sit up', 'sit_up', 'sit_up', 'kali'],
+    ['Sit and reach', 'sit_reach', 'sit_reach', 'inchi'],
+    ['Push up', 'push_up', 'push_up', 'kali'],
+    ['Standing broad jump', 'broad_jump', 'broad_jump', 'cm'],
+    ['4x10m shuttle run', 'shuttle_run', 'shuttle_run', 'detik'],
+    ['Rockport 1.609 km', 'run_walk_time', 'rockport', 'menit:detik'],
+];
+$summary = napfaBuildReportResults($data);
 $escape = function ($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 };
+$format_test_value = function ($test, $key, $unit) use ($data, $summary, $escape) {
+    if (($summary['scores'][$key] ?? 0) <= 0) {
+        return 'Tidak dinilai';
+    }
+
+    if ($key === 'sit_reach') {
+        $value = number_format((float)$data['sit_reach'] / 2.54, 1) . ' inchi';
+    } elseif ($key === 'rockport') {
+        $value = napfaFormatTime($data['run_walk_time']) . ' (menit:detik)';
+    } else {
+        $value = $data[$test] . ' ' . $unit;
+    }
+
+    return $escape($value);
+};
 ?>
 <div class="modal-header bg-primary text-white">
-    <h5 class="modal-title"><i class="fas fa-user mr-2"></i>Profil Pasien NAPFA</h5>
+    <h5 class="modal-title"><i class="fas fa-clipboard-check mr-2"></i>Pratinjau Hasil NAPFA dan Rekomendasi</h5>
     <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
         <span aria-hidden="true">&times;</span>
     </button>
 </div>
 <div class="modal-body">
     <input type="hidden" name="recommendation_id" value="<?= (int)$data['id'] ?>">
+    <input type="hidden" name="preview_reviewed" id="napfa_preview_reviewed" value="0">
     <div class="row recommendation-layout">
         <div class="col-lg-7">
-            <div class="card border-primary recommendation-profile">
-                <div class="card-header bg-light font-weight-bold">Profil Pasien</div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3"><strong>Nama lengkap</strong><br><?= $escape($data['nm_pasien']) ?></div>
-                        <div class="col-md-6 mb-3"><strong>No. rekam medis</strong><br><?= $escape($data['no_rkm_medis']) ?></div>
-                        <div class="col-md-6 mb-3"><strong>Tanggal lahir</strong><br><?= !empty($data['tgl_lahir']) ? $escape(date('d-m-Y', strtotime($data['tgl_lahir']))) : 'N/A' ?></div>
-                        <div class="col-md-6 mb-3"><strong>Jenis kelamin</strong><br><?= $escape($data['jk'] ?? '-') ?></div>
-                        <div class="col-md-6 mb-3"><strong>Usia saat tes</strong><br><?= (int)$age ?> tahun</div>
-                        <div class="col-md-6 mb-3"><strong>Perusahaan</strong><br><?= $escape($data['perusahaan']) ?></div>
-                        <div class="col-md-6 mb-3"><strong>Tanggal tes</strong><br><?= !empty($data['tanggal_test']) ? $escape(date('d-m-Y', strtotime($data['tanggal_test']))) : 'N/A' ?></div>
-                        <div class="col-md-6 mb-3"><strong>Dokter pemeriksa</strong><br><?= $escape($data['nama_dokter'] ?? '-') ?></div>
+            <div class="recommendation-preview" id="recommendationPreview">
+                <div class="card border-primary mb-3">
+                    <div class="card-header bg-light font-weight-bold">Profil Pasien</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3"><strong>Nama lengkap</strong><br><?= $escape($data['nm_pasien']) ?></div>
+                            <div class="col-md-6 mb-3"><strong>No. rekam medis</strong><br><?= $escape($data['no_rkm_medis']) ?></div>
+                            <div class="col-md-6 mb-3"><strong>Tanggal lahir</strong><br><?= !empty($data['tgl_lahir']) ? $escape(date('d-m-Y', strtotime($data['tgl_lahir']))) : 'N/A' ?></div>
+                            <div class="col-md-6 mb-3"><strong>Jenis kelamin</strong><br><?= $escape($data['jk'] ?? '-') ?></div>
+                            <div class="col-md-6 mb-3"><strong>Usia saat tes</strong><br><?= (int)$age ?> tahun</div>
+                            <div class="col-md-6 mb-3"><strong>Perusahaan</strong><br><?= $escape($data['perusahaan']) ?></div>
+                            <div class="col-md-6 mb-3"><strong>Tanggal tes</strong><br><?= !empty($data['tanggal_test']) ? $escape(date('d-m-Y', strtotime($data['tanggal_test']))) : 'N/A' ?></div>
+                            <div class="col-md-6 mb-3"><strong>Dokter pemeriksa</strong><br><?= $escape($data['nama_dokter'] ?? '-') ?></div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                            <div class="col-md-6 mb-3"><strong>Tinggi badan</strong><br><?= $escape($data['tinggi_badan'] ?? '-') ?> cm</div>
+                            <div class="col-md-6 mb-3"><strong>Berat badan</strong><br><?= $escape($data['berat_badan'] ?? '-') ?> kg</div>
+                            <div class="col-md-6 mb-0"><strong>IMT</strong><br><?= $escape($data['imt'] ?? '-') ?></div>
+                            <div class="col-md-6 mb-0"><strong>Lingkar perut</strong><br><?= $escape($data['lingkar_perut'] ?? '-') ?> cm</div>
+                        </div>
                     </div>
-                    <hr>
-                    <div class="row">
-                        <div class="col-md-6 mb-3"><strong>Tinggi badan</strong><br><?= $escape($data['tinggi_badan'] ?? '-') ?> cm</div>
-                        <div class="col-md-6 mb-3"><strong>Berat badan</strong><br><?= $escape($data['berat_badan'] ?? '-') ?> kg</div>
-                        <div class="col-md-6 mb-0"><strong>IMT</strong><br><?= $escape($data['imt'] ?? '-') ?></div>
-                        <div class="col-md-6 mb-0"><strong>Lingkar perut</strong><br><?= $escape($data['lingkar_perut'] ?? '-') ?> cm</div>
+                </div>
+
+                <div class="card border-primary">
+                    <div class="card-header bg-light font-weight-bold">Hasil Seluruh Pemeriksaan NAPFA</div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm mb-3">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th>No.</th>
+                                        <th>Pemeriksaan</th>
+                                        <th>Hasil</th>
+                                        <th>Skor</th>
+                                        <th>Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($tests as $index => $test): ?>
+                                        <tr>
+                                            <td><?= $index + 1 ?></td>
+                                            <td><?= $escape($test[0]) ?></td>
+                                            <td><?= $format_test_value($test[1], $test[2], $test[3]) ?></td>
+                                            <td><?= (int)($summary['scores'][$test[2]] ?? 0) ?: '—' ?></td>
+                                            <td><?= $escape($summary['labels'][$test[2]] ?? '-') ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                                <tfoot>
+                                    <tr class="table-info font-weight-bold">
+                                        <td colspan="3">Total skor / kategori</td>
+                                        <td><?= $escape($summary['complete'] ? $summary['total'] : '—') ?></td>
+                                        <td><?= $escape($summary['category']) ?></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <p class="small text-muted mb-0"><?= $escape(napfaCategoryExplanation($summary)) ?></p>
                     </div>
                 </div>
             </div>
@@ -112,8 +177,9 @@ $escape = function ($value) {
                 <div class="card border-warning recommendation-editor">
                     <div class="card-header bg-light font-weight-bold">Rekomendasi Dokter Spesialis Okupasi</div>
                     <div class="card-body">
-                        <label for="napfa_rekomendasi">Tulis rekomendasi. Hasil tes tersedia melalui tombol Detail.</label>
-                        <textarea name="rekomendasi" id="napfa_rekomendasi" class="form-control" rows="8" required><?= $escape($data['rekomendasi'] ?? '') ?></textarea>
+                        <p class="small text-muted" id="recommendationReviewHint">Tinjau seluruh hasil pemeriksaan pada panel pratinjau untuk mengaktifkan rekomendasi.</p>
+                        <label for="napfa_rekomendasi">Rekomendasi</label>
+                        <textarea name="rekomendasi" id="napfa_rekomendasi" class="form-control" rows="8" required disabled><?= $escape($data['rekomendasi'] ?? '') ?></textarea>
                     </div>
                 </div>
             </div>
