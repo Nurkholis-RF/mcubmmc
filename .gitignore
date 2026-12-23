@@ -1,0 +1,64 @@
+# Dump SQL & backup lokal
+*.sql
+*.sql.gz
+*.bak
+
+# Konfigurasi lokal / kredensial
+.env
+*.local
+config.local.php
+
+# IDE & OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+
+cat << 'EOF' >> .gitignore
+
+# Dependensi, hasil generate, log & file sementara
+node_modules/
+vendor/
+composer.phar
+*.log
+temp/
+temp_pdf/
+tmp/
+hasil_pdf/
+pdf_arsip/
+uploads/
+
+# SQL migrations are source-controlled.
+!migrations/*.sql
+
+# Private user and patient data
+/uploads/*
+!/uploads/.gitkeep
+
+# Dependencies
+/node_modules/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Database dumps and backups
+/emcu_data.sql
+*.bak
+*.backup
+*.dump
+
+# Konfigurasi rahasia aplikasi
+/conf/config.php
+/suara/config.php
+/suara/backup original/config.php
+
+# Database dan file backup
+/emcu_data.sql
+*.bak
+*.backup
+*.dump
+/suara/backup original/config.php
+/suara/backup original/
+/suara/drive-download-20220120T051803Z-001.zip

@@ -1,0 +1,13 @@
+{
+    "require": {
+        "chillerlan/php-qrcode": "^5.0",
+        "endroid/qr-code": "^4.6",
+        "mpdf/mpdf": "^8.2",
+        "tecnickcom/tcpdf": "^6.10",
+        "phpoffice/phpspreadsheet": "^1.12",
+        "spatie/browsershot": "^3.58",
+        "dompdf/dompdf": "^3.1",
+        "setasign/fpdf": "^1.8",
+        "setasign/fpdi": "^2.6"
+    }
+}

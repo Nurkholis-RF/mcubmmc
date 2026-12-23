@@ -1,0 +1,11 @@
+DirectoryIndex index.php
+
+RewriteEngine On
+RewriteBase /emcu/
+
+# Jika URL hanya /emcu/, arahkan ke index.php
+RewriteRule ^$ index.php [L]
+
+# Pastikan file PHP selalu dieksekusi, bukan didownload
+AddType application/x-httpd-php .php
+

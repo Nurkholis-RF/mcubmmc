@@ -1,0 +1,884 @@
+<?php
+// =============================================================================
+// CETAK HASIL MCU - SISTEM MCU
+// =============================================================================
+
+// 1. INISIALISASI & KEAMANAN
+// =============================================================================
+session_start();
+
+// Cek login dan role
+if (!isset($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
+    header("Location: ../login.php");
+    exit;
+}
+
+$username = $_SESSION['user'] ?? 'Administrator';
+$title = "Cetak Hasil MCU";
+
+// =============================================================================
+// 2. KONEKSI DATABASE
+// =============================================================================
+include '../conf/koneksi.php';
+
+// =============================================================================
+// 3. HANDLE FORM PENCARIAN DAN PAGINATION
+// =============================================================================
+$search_company = isset($_GET['search_company']) ? $_GET['search_company'] : '';
+$search_name = isset($_GET['search_name']) ? $_GET['search_name'] : '';
+$date_from = isset($_GET['date_from']) ? $_GET['date_from'] : '';
+$date_to = isset($_GET['date_to']) ? $_GET['date_to'] : '';
+
+// Pagination settings
+$limit = 100; // Jumlah data per halaman
+$page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
+if ($page < 1) $page = 1;
+$offset = ($page - 1) * $limit;
+
+// Build query untuk COUNT total data
+$count_query = "SELECT COUNT(r.id) as total
+                FROM registrasi_mcu r
+                JOIN pasien p ON r.no_rkm_medis = p.no_rkm_medis
+                LEFT JOIN perusahaan pr ON r.kode_perusahaan = pr.kode_perusahaan
+                WHERE 1=1";
+
+if (!empty($search_company)) {
+    $count_query .= " AND pr.nama_perusahaan LIKE '%" . $koneksi->real_escape_string($search_company) . "%'";
+}
+
+if (!empty($search_name)) {
+    $count_query .= " AND p.nm_pasien LIKE '%" . $koneksi->real_escape_string($search_name) . "%'";
+}
+
+if (!empty($date_from) && !empty($date_to)) {
+    $count_query .= " AND r.tanggal BETWEEN '" . $koneksi->real_escape_string($date_from) . "' AND '" . $koneksi->real_escape_string($date_to) . "'";
+}
+
+$count_result = $koneksi->query($count_query);
+$total_data = $count_result->fetch_assoc()['total'];
+$total_pages = ceil($total_data / $limit);
+
+// Build query untuk data
+$query = "SELECT 
+            r.id as registrasi_id,
+            r.paket_id,
+            r.tindakan_ids,
+            p.no_rkm_medis,
+            p.nm_pasien,
+            p.no_ktp,
+            pr.nama_perusahaan,
+            r.tanggal as tanggal_registrasi
+          FROM registrasi_mcu r
+          JOIN pasien p ON r.no_rkm_medis = p.no_rkm_medis
+          LEFT JOIN perusahaan pr ON r.kode_perusahaan = pr.kode_perusahaan
+          WHERE 1=1";
+
+if (!empty($search_company)) {
+    $query .= " AND pr.nama_perusahaan LIKE '%" . $koneksi->real_escape_string($search_company) . "%'";
+}
+
+if (!empty($search_name)) {
+    $query .= " AND p.nm_pasien LIKE '%" . $koneksi->real_escape_string($search_name) . "%'";
+}
+
+if (!empty($date_from) && !empty($date_to)) {
+    $query .= " AND r.tanggal BETWEEN '" . $koneksi->real_escape_string($date_from) . "' AND '" . $koneksi->real_escape_string($date_to) . "'";
+}
+
+$query .= " ORDER BY r.tanggal DESC, r.id DESC";
+$query .= " LIMIT $limit OFFSET $offset";
+
+$result = $koneksi->query($query);
+
+if (!$result) {
+    die("Query error: " . $koneksi->error);
+}
+
+// Fungsi untuk mendapatkan daftar pemeriksaan yang dipilih
+function getSelectedExaminations($koneksi, $paket_id, $tindakan_ids) {
+    $examinations = [];
+    
+    // Mapping kategori dari tabel tindakan ke nama pemeriksaan
+    $kategori_mapping = [
+        'Pemeriksaan Fisik' => 'Pemeriksaan Fisik',
+        'Laboratorium' => 'Laboratorium',
+        'Radiologi' => 'Radiologi',
+        'EKG' => 'EKG',
+        'Spirometri' => 'Spirometri',
+        'Treadmill' => 'Treadmill',
+        'Audiometri' => 'Audiometri',
+        'Harvard Step Test' => 'Harvard Step Test',
+        'Screening srq 20' => 'SRQ-20',
+        'Screening srq 29' => 'SRQ-29',
+        'Kardiovaskular' => 'Jakarta Cardiovascular Score',
+        'Screening Stress Kerja' => 'SDSK'
+    ];
+    
+    $kategori_list = [];
+    
+    // Jika memilih paket
+    if (!empty($paket_id) && is_numeric($paket_id)) {
+        // Ambil daftar tindakan dari paket
+        $paket_query = "SELECT DISTINCT t.kategori 
+                       FROM paket_detail pd 
+                       JOIN tindakan t ON pd.tindakan_id = t.id 
+                       WHERE pd.paket_id = " . intval($paket_id);
+        $paket_result = $koneksi->query($paket_query);
+        
+        if ($paket_result) {
+            while ($row = $paket_result->fetch_assoc()) {
+                if (!empty($row['kategori'])) {
+                    $kategori_list[] = $row['kategori'];
+                }
+            }
+        }
+    }
+    
+    // Jika memilih tindakan individual
+    if (!empty($tindakan_ids)) {
+        $ids_array = explode(',', $tindakan_ids);
+        $valid_ids = array_filter($ids_array, 'is_numeric');
+        
+        if (!empty($valid_ids)) {
+            $ids_string = implode(',', array_map('intval', $valid_ids));
+            
+            $tindakan_query = "SELECT DISTINCT kategori FROM tindakan WHERE id IN ($ids_string)";
+            $tindakan_result = $koneksi->query($tindakan_query);
+            
+            if ($tindakan_result) {
+                while ($row = $tindakan_result->fetch_assoc()) {
+                    if (!empty($row['kategori'])) {
+                        $kategori_list[] = $row['kategori'];
+                    }
+                }
+            }
+        }
+    }
+    
+    // Konversi kategori ke nama pemeriksaan dan hapus duplikat
+    foreach ($kategori_list as $kategori) {
+        if (isset($kategori_mapping[$kategori])) {
+            $exam_name = $kategori_mapping[$kategori];
+            if (!in_array($exam_name, $examinations)) {
+                $examinations[] = $exam_name;
+            }
+        }
+    }
+    
+    // Resume Medis selalu ada
+    if (!in_array('Resume Medis', $examinations)) {
+        $examinations[] = 'Resume Medis';
+    }
+    
+    // Urutkan array
+    sort($examinations);
+    
+    return $examinations;
+}
+
+// Fungsi untuk cek status Resume Medis
+function checkResumeStatus($koneksi, $reg_id) {
+    $reg_id = intval($reg_id);
+    
+    // Query untuk cek apakah ada resume medis
+    $query = "SELECT id, kesimpulan, anjuran, is_complete 
+              FROM resume_medis 
+              WHERE registrasi_mcu_id = $reg_id 
+              ORDER BY created_at DESC 
+              LIMIT 1";
+    
+    $result = $koneksi->query($query);
+    
+    if ($result && $result->num_rows > 0) {
+        $resume = $result->fetch_assoc();
+        
+        // Jika ada resume medis
+        if (empty($resume['anjuran'])) {
+            // Anjuran belum diisi
+            return [
+                'status' => 'menunggu_verifikasi',
+                'id' => $resume['id']
+            ];
+        } else if ($resume['is_complete'] == 1) {
+            // Lengkap dan sudah diverifikasi
+            return [
+                'status' => 'tersedia',
+                'id' => $resume['id']
+            ];
+        } else {
+            // Ada data tetapi belum lengkap
+            return [
+                'status' => 'menunggu_verifikasi',
+                'id' => $resume['id']
+            ];
+        }
+    } else {
+        // Tidak ada resume medis sama sekali
+        return [
+            'status' => 'tidak_ada',
+            'id' => null
+        ];
+    }
+}
+
+// Fungsi untuk cek apakah hasil sudah ada
+function checkExamResults($koneksi, $reg_id, $no_rkm_medis) {
+    // Escape parameter untuk keamanan
+    $reg_id = intval($reg_id);
+    $no_rkm_medis = $koneksi->real_escape_string($no_rkm_medis);
+    
+    // Buat array untuk menyimpan hasil
+    $results = [
+        'has_pemfisik' => 0,
+        'has_lab' => 0,
+        'has_rad' => 0,
+        'has_ekg' => 0,
+        'has_spiro' => 0,
+        'has_treadmill' => 0,
+        'has_audiometri' => 0,
+        'has_resume' => 0,
+        'has_srq20' => 0,
+        'has_srq29' => 0,
+        'has_cardiovascular' => 0,
+        'has_sdsk' => 0,
+        'has_harvard' => 0
+    ];
+    
+    // Cek satu per satu untuk debugging
+    $tables_to_check = [
+        'has_pemfisik' => ['table' => 'soap', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_lab' => ['table' => 'hasil_laboratorium', 'field' => 'no_rekam_medis', 'value' => $no_rkm_medis],
+        'has_rad' => ['table' => 'radiologi', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_ekg' => ['table' => 'ekg', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_spiro' => ['table' => 'spirometri', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_treadmill' => ['table' => 'treadmill', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_audiometri' => ['table' => 'audiometri', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_srq20' => ['table' => 'srq20', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_srq29' => ['table' => 'srq29', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_cardiovascular' => ['table' => 'cardiovascular_scores', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_sdsk' => ['table' => 'sdsk', 'field' => 'registrasi_mcu_id', 'value' => $reg_id],
+        'has_harvard' => ['table' => 'harvard_step_test', 'field' => 'registrasi_mcu_id', 'value' => $reg_id]
+    ];
+    
+    foreach ($tables_to_check as $key => $check) {
+        $table = $check['table'];
+        $field = $check['field'];
+        $value = $check['value'];
+        
+        // Query untuk cek apakah ada data
+        if ($field == 'no_rekam_medis') {
+            $query = "SELECT COUNT(*) as count FROM $table WHERE $field = '$value'";
+        } else {
+            $query = "SELECT COUNT(*) as count FROM $table WHERE $field = $value";
+        }
+        
+        $result = $koneksi->query($query);
+        if ($result) {
+            $row = $result->fetch_assoc();
+            $results[$key] = (int)$row['count'];
+        }
+    }
+    
+    // Cek khusus untuk resume medis dengan status yang lebih detail
+    $resume_status = checkResumeStatus($koneksi, $reg_id);
+    if ($resume_status['status'] == 'tersedia') {
+        $results['has_resume'] = 1;
+    } else {
+        $results['has_resume'] = 0;
+    }
+    
+    return $results;
+}
+
+// =============================================================================
+// 4. TAMPILAN HTML
+// =============================================================================
+include 'header.php';
+include 'sidebar.php';
+?>
+
+<!-- Content Wrapper -->
+<div id="content-wrapper" class="d-flex flex-column">
+    <!-- Main Content -->
+    <div id="content">
+        <?php include 'navbar.php'; ?>
+        
+        <!-- Begin Page Content -->
+        <div class="container-fluid">
+            <!-- Page Heading -->
+            <div class="d-sm-flex align-items-center justify-content-between mb-4">
+                <h1 class="h3 mb-0 text-gray-800"><i class="fas fa-print mr-2"></i>Cetak Hasil MCU</h1>
+                <div class="text-muted small"><?php echo date('l, d F Y'); ?></div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="row">
+                <div class="col-lg-12">
+                    <!-- Form Pencarian -->
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3 bg-primary text-white">
+                            <h6 class="m-0 font-weight-bold"><i class="fas fa-search mr-2"></i>Pencarian Pasien</h6>
+                        </div>
+                        <div class="card-body">
+                            <form method="GET" id="searchForm">
+                                <input type="hidden" name="page" value="1">
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Nama Pasien</label>
+                                            <input type="text" class="form-control" 
+                                                   name="search_name" 
+                                                   value="<?= htmlspecialchars($search_name) ?>" 
+                                                   placeholder="Cari nama pasien">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Perusahaan</label>
+                                            <input type="text" class="form-control" 
+                                                   name="search_company" 
+                                                   value="<?= htmlspecialchars($search_company) ?>" 
+                                                   placeholder="Cari perusahaan">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Tanggal Dari</label>
+                                            <input type="date" class="form-control" 
+                                                   name="date_from" 
+                                                   value="<?= htmlspecialchars($date_from) ?>">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label>Tanggal Sampai</label>
+                                            <input type="date" class="form-control" 
+                                                   name="date_to" 
+                                                   value="<?= htmlspecialchars($date_to) ?>">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="fas fa-search mr-1"></i> Cari
+                                        </button>
+                                        <a href="?" class="btn btn-secondary ml-2">
+                                            <i class="fas fa-redo mr-1"></i> Reset
+                                        </a>
+                                        <span class="ml-3 text-muted">
+                                            <i class="fas fa-database mr-1"></i> Total: <?= number_format($total_data) ?> pasien
+                                        </span>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Daftar Pasien -->
+                    <div class="card shadow">
+                        <div class="card-header py-3 bg-primary text-white d-flex justify-content-between align-items-center">
+                            <h6 class="m-0 font-weight-bold"><i class="fas fa-list mr-2"></i>Daftar Pasien untuk Dicetak</h6>
+                            <div>
+                                <button type="button" class="btn btn-light btn-sm mr-2" onclick="window.location.reload()">
+                                    <i class="fas fa-sync-alt mr-2"></i>Refresh
+                                </button>
+                                <span class="text-white small">
+                                    Halaman <?= $page ?> dari <?= $total_pages ?>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <?php if (!empty($search_company) || !empty($search_name) || !empty($date_from) || !empty($date_to)): ?>
+                            <div class="alert alert-info mb-3">
+                                <i class="fas fa-filter mr-1"></i> Filter Aktif: 
+                                <?php if (!empty($search_name)): ?>
+                                    <span class="badge badge-light mr-1">Nama: <?= htmlspecialchars($search_name) ?></span>
+                                <?php endif; ?>
+                                <?php if (!empty($search_company)): ?>
+                                    <span class="badge badge-light mr-1">Perusahaan: <?= htmlspecialchars($search_company) ?></span>
+                                <?php endif; ?>
+                                <?php if (!empty($date_from) || !empty($date_to)): ?>
+                                    <span class="badge badge-light">Tanggal: 
+                                        <?= !empty($date_from) ? date('d-m-Y', strtotime($date_from)) : 'Awal' ?> s/d 
+                                        <?= !empty($date_to) ? date('d-m-Y', strtotime($date_to)) : 'Sekarang' ?>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <!-- Pagination Top -->
+                            <?php if ($total_pages > 1): ?>
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div>
+                                    <span class="text-muted">Menampilkan <?= min($limit, $total_data - $offset) ?> dari <?= number_format($total_data) ?> data</span>
+                                </div>
+                                <nav>
+                                    <ul class="pagination pagination-sm mb-0">
+                                        <?php if ($page > 1): ?>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = 1;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-double-left"></i>
+                                                </a>
+                                            </li>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $page - 1;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-left"></i>
+                                                </a>
+                                            </li>
+                                        <?php endif; ?>
+                                        
+                                        <?php 
+                                        // Tampilkan 5 halaman sekitar halaman aktif
+                                        $start_page = max(1, $page - 2);
+                                        $end_page = min($total_pages, $page + 2);
+                                        
+                                        for ($i = $start_page; $i <= $end_page; $i++): 
+                                        ?>
+                                            <li class="page-item <?= ($i == $page) ? 'active' : '' ?>">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $i;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <?= $i ?>
+                                                </a>
+                                            </li>
+                                        <?php endfor; ?>
+                                        
+                                        <?php if ($page < $total_pages): ?>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $page + 1;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-right"></i>
+                                                </a>
+                                            </li>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $total_pages;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-double-right"></i>
+                                                </a>
+                                            </li>
+                                        <?php endif; ?>
+                                    </ul>
+                                </nav>
+                            </div>
+                            <?php endif; ?>
+                            
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-hover" id="patientTable">
+                                    <thead class="bg-light">
+                                        <tr>
+                                            <th width="5%">No</th>
+                                            <th width="10%">No. RM</th>
+                                            <th width="20%">Nama Pasien</th>
+                                            <th width="15%">No. KTP</th>
+                                            <th width="20%">Perusahaan</th>
+                                            <th width="10%">Tanggal</th>
+                                            <th width="20%">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php if ($result->num_rows > 0): ?>
+                                            <?php 
+                                            $start_number = ($page - 1) * $limit + 1;
+                                            $no = $start_number; 
+                                            ?>
+                                            <?php while ($row = $result->fetch_assoc()): 
+                                                $reg_id = $row['registrasi_id'];
+                                                $no_rkm_medis = $row['no_rkm_medis'];
+                                                $paket_id = $row['paket_id'];
+                                                $tindakan_ids = $row['tindakan_ids'];
+                                                
+                                                // Dapatkan daftar pemeriksaan yang dipilih
+                                                $selected_exams = getSelectedExaminations($koneksi, $paket_id, $tindakan_ids);
+                                                
+                                                // Cek hasil pemeriksaan yang sudah ada
+                                                $exam_results = checkExamResults($koneksi, $reg_id, $no_rkm_medis);
+                                                
+                                                // Cek khusus status resume medis
+                                                $resume_status = checkResumeStatus($koneksi, $reg_id);
+                                                
+                                                // Mapping antara nama pemeriksaan dan field di database
+                                                $exam_mapping = [
+                                                    'Pemeriksaan Fisik' => 'has_pemfisik',
+                                                    'Laboratorium' => 'has_lab',
+                                                    'Radiologi' => 'has_rad',
+                                                    'EKG' => 'has_ekg',
+                                                    'Spirometri' => 'has_spiro',
+                                                    'Treadmill' => 'has_treadmill',
+                                                    'Audiometri' => 'has_audiometri',
+                                                    'Harvard Step Test' => 'has_harvard',
+                                                    'SRQ-20' => 'has_srq20',
+                                                    'SRQ-29' => 'has_srq29',
+                                                    'Jakarta Cardiovascular Score' => 'has_cardiovascular',
+                                                    'SDSK' => 'has_sdsk',
+                                                    'Resume Medis' => 'has_resume'
+                                                ];
+                                                
+                                                // Mapping URL untuk setiap pemeriksaan
+                                                $exam_urls = [
+                                                    'Pemeriksaan Fisik' => "cetak_soap.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Laboratorium' => "cetak_hasil_lab.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Radiologi' => "cetak_radiologi.php?registrasi_mcu_id=" . $reg_id,
+                                                    'EKG' => "cetak_ekg.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Spirometri' => "cetak_spirometri.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Treadmill' => "cetak_treadmill.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Audiometri' => "cetak_audiometri.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Harvard Step Test' => "cetak_harvard.php?registrasi_mcu_id=" . $reg_id,
+                                                    'SRQ-20' => "cetak_srq20.php?registrasi_mcu_id=" . $reg_id,
+                                                    'SRQ-29' => "cetak_srq29.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Jakarta Cardiovascular Score' => "cetak_cardiovascular.php?registrasi_mcu_id=" . $reg_id,
+                                                    'SDSK' => "cetak_sdsk.php?registrasi_mcu_id=" . $reg_id,
+                                                    'Resume Medis' => "cetak_resume.php?registrasi_mcu_id=" . $reg_id
+                                                ];
+                                                
+                                                // Mapping icon untuk setiap pemeriksaan
+                                                $exam_icons = [
+                                                    'Pemeriksaan Fisik' => ['icon' => 'fas fa-user-md', 'color' => 'text-info'],
+                                                    'Laboratorium' => ['icon' => 'fas fa-vial', 'color' => 'text-warning'],
+                                                    'Radiologi' => ['icon' => 'fas fa-x-ray', 'color' => 'text-purple'],
+                                                    'EKG' => ['icon' => 'fas fa-heartbeat', 'color' => 'text-dark'],
+                                                    'Spirometri' => ['icon' => 'fas fa-lungs', 'color' => 'text-success'],
+                                                    'Treadmill' => ['icon' => 'fas fa-running', 'color' => 'text-danger'],
+                                                    'Audiometri' => ['icon' => 'fas fa-deaf', 'color' => 'text-info'],
+                                                    'Harvard Step Test' => ['icon' => 'fas fa-running', 'color' => 'text-danger'],
+                                                    'SRQ-20' => ['icon' => 'fas fa-brain', 'color' => 'text-secondary'],
+                                                    'SRQ-29' => ['icon' => 'fas fa-head-side-virus', 'color' => 'text-dark'],
+                                                    'Jakarta Cardiovascular Score' => ['icon' => 'fas fa-heart', 'color' => 'text-danger'],
+                                                    'SDSK' => ['icon' => 'fas fa-file-contract', 'color' => 'text-warning'],
+                                                    'Resume Medis' => ['icon' => 'fas fa-file-medical', 'color' => 'text-primary']
+                                                ];
+                                                
+                                                // Hitung yang tersedia
+                                                $available_reports = 0;
+                                                $total_selected = count($selected_exams);
+                                                
+                                                foreach ($selected_exams as $exam) {
+                                                    $db_field = $exam_mapping[$exam] ?? '';
+                                                    if ($db_field && isset($exam_results[$db_field]) && $exam_results[$db_field] > 0) {
+                                                        $available_reports++;
+                                                    }
+                                                }
+                                            ?>
+                                                <tr>
+                                                    <td class="text-center"><?= $no++ ?></td>
+                                                    <td><?= htmlspecialchars($row['no_rkm_medis']) ?></td>
+                                                    <td><?= htmlspecialchars($row['nm_pasien']) ?></td>
+                                                    <td><?= $row['no_ktp'] ? htmlspecialchars($row['no_ktp']) : '-' ?></td>
+                                                    <td><?= $row['nama_perusahaan'] ? htmlspecialchars($row['nama_perusahaan']) : '-' ?></td>
+                                                    <td><?= date('d-m-Y', strtotime($row['tanggal_registrasi'])) ?></td>
+                                                    <td class="text-center">
+                                                        <div class="dropdown">
+                                                            <button class="btn btn-primary btn-sm dropdown-toggle" 
+                                                                    type="button" id="dropdownMenuButton<?= $row['registrasi_id'] ?>" 
+                                                                    data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                                                <i class="fas fa-print mr-1"></i> Cetak
+                                                                <?php if ($total_selected > 0): ?>
+                                                                    <span class="badge badge-info ml-1"><?= $available_reports ?>/<?= $total_selected ?></span>
+                                                                <?php else: ?>
+                                                                    <span class="badge badge-warning ml-1">0/0</span>
+                                                                <?php endif; ?>
+                                                            </button>
+                                                            <div class="dropdown-menu dropdown-menu-right shadow" 
+                                                                 aria-labelledby="dropdownMenuButton<?= $row['registrasi_id'] ?>">
+                                                                <!-- Cetak Semua -->
+                                                                <a class="dropdown-item" 
+                                                                   href="../pages/cetak_semua.php?registrasi_mcu_id=<?= $row['registrasi_id'] ?>" 
+                                                                   target="_blank">
+                                                                    <i class="fas fa-print mr-2"></i> <strong>Cetak Semua Laporan</strong>
+                                                                    <?php if ($available_reports > 0): ?>
+                                                                        <span class="badge badge-success float-right"><?= $available_reports ?>/<?= $total_selected ?></span>
+                                                                    <?php else: ?>
+                                                                        <span class="badge badge-danger float-right">0/<?= $total_selected ?></span>
+                                                                    <?php endif; ?>
+                                                                </a>
+                                                                <div class="dropdown-divider"></div>
+                                                                
+                                                                <!-- Cover -->
+                                                                <a class="dropdown-item" 
+                                                                   href="../pages/cetak_cover.php?registrasi_mcu_id=<?= $row['registrasi_id'] ?>" 
+                                                                   target="_blank">
+                                                                    <i class="fas fa-file-alt mr-2 text-primary"></i> Cover MCU
+                                                                </a>
+                                                                
+                                                                <!-- Daftar pemeriksaan yang dipilih -->
+                                                                <?php if ($total_selected > 0): ?>
+                                                                    <?php foreach ($selected_exams as $exam): ?>
+                                                                        <?php 
+                                                                        $db_field = $exam_mapping[$exam] ?? '';
+                                                                        $has_result = ($db_field && isset($exam_results[$db_field]) && $exam_results[$db_field] > 0);
+                                                                        $url = $exam_urls[$exam] ?? '#';
+                                                                        $icon = $exam_icons[$exam]['icon'] ?? 'fas fa-file';
+                                                                        $color = $exam_icons[$exam]['color'] ?? '';
+                                                                        ?>
+                                                                        
+                                                                        <?php if ($has_result): ?>
+                                                                            <?php if ($exam === 'Resume Medis'): ?>
+                                                                                <?php
+                                                                                // Cek status resume medis untuk teks khusus
+                                                                                $resume_text = "Resume Medis";
+                                                                                if ($resume_status['status'] === 'menunggu_verifikasi') {
+                                                                                    $resume_text = "Resume Medis (Menunggu Verifikasi)";
+                                                                                }
+                                                                                ?>
+                                                                                <a class="dropdown-item" 
+                                                                                   href="../pages/<?= $url ?>" 
+                                                                                   target="_blank">
+                                                                                    <i class="<?= $icon ?> <?= $color ?> mr-2"></i> 
+                                                                                    <?= htmlspecialchars($resume_text) ?>
+                                                                                </a>
+                                                                            <?php else: ?>
+                                                                                <a class="dropdown-item" 
+                                                                                   href="../pages/<?= $url ?>" 
+                                                                                   target="_blank">
+                                                                                    <i class="<?= $icon ?> <?= $color ?> mr-2"></i> 
+                                                                                    <?= htmlspecialchars($exam) ?>
+                                                                                </a>
+                                                                            <?php endif; ?>
+                                                                        <?php else: ?>
+                                                                            <?php if ($exam === 'Resume Medis'): ?>
+                                                                                <?php
+                                                                                // Tampilkan status khusus untuk resume medis
+                                                                                if ($resume_status['status'] === 'menunggu_verifikasi') {
+                                                                                    ?>
+                                                                                    <span class="dropdown-item text-warning">
+                                                                                        <i class="<?= $icon ?> mr-2"></i> 
+                                                                                        Resume Medis
+                                                                                        <small class="float-right text-warning">menunggu verifikasi</small>
+                                                                                    </span>
+                                                                                    <?php
+                                                                                } else if ($resume_status['status'] === 'tidak_ada') {
+                                                                                    ?>
+                                                                                    <span class="dropdown-item text-muted">
+                                                                                        <i class="<?= $icon ?> mr-2"></i> 
+                                                                                        Resume Medis
+                                                                                        <small class="float-right text-danger">belum tersedia</small>
+                                                                                    </span>
+                                                                                    <?php
+                                                                                } else {
+                                                                                    ?>
+                                                                                    <span class="dropdown-item text-muted">
+                                                                                        <i class="<?= $icon ?> mr-2"></i> 
+                                                                                        Resume Medis
+                                                                                        <small class="float-right text-danger">belum tersedia</small>
+                                                                                    </span>
+                                                                                    <?php
+                                                                                }
+                                                                                ?>
+                                                                            <?php else: ?>
+                                                                                <span class="dropdown-item text-muted">
+                                                                                    <i class="<?= $icon ?> mr-2"></i> 
+                                                                                    <?= htmlspecialchars($exam) ?>
+                                                                                    <small class="float-right text-danger">belum tersedia</small>
+                                                                                </span>
+                                                                            <?php endif; ?>
+                                                                        <?php endif; ?>
+                                                                    <?php endforeach; ?>
+                                                                <?php else: ?>
+                                                                    <span class="dropdown-item text-muted">
+                                                                        <i class="fas fa-exclamation-triangle mr-2 text-warning"></i>
+                                                                        Belum ada pemeriksaan yang dipilih
+                                                                    </span>
+                                                                <?php endif; ?>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            <?php endwhile; ?>
+                                        <?php else: ?>
+                                            <tr>
+                                                <td colspan="7" class="text-center py-4">
+                                                    <i class="fas fa-inbox fa-2x text-muted mb-3"></i>
+                                                    <h6 class="text-muted">Tidak ada data pasien</h6>
+                                                    <?php if (!empty($search_company) || !empty($search_name) || !empty($date_from) || !empty($date_to)): ?>
+                                                        <p class="small text-muted">Coba gunakan kriteria pencarian yang berbeda</p>
+                                                        <a href="?" class="btn btn-sm btn-outline-primary mt-2">
+                                                            <i class="fas fa-redo mr-1"></i> Reset Pencarian
+                                                        </a>
+                                                    <?php endif; ?>
+                                                </td>
+                                            </tr>
+                                        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <!-- Pagination Bottom -->
+                            <?php if ($total_pages > 1): ?>
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <div>
+                                    <span class="text-muted">Menampilkan <?= number_format(($page - 1) * $limit + 1) ?> - <?= number_format(min($page * $limit, $total_data)) ?> dari <?= number_format($total_data) ?> data</span>
+                                </div>
+                                <nav>
+                                    <ul class="pagination pagination-sm mb-0">
+                                        <?php if ($page > 1): ?>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = 1;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-double-left"></i>
+                                                </a>
+                                            </li>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $page - 1;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-left"></i>
+                                                </a>
+                                            </li>
+                                        <?php endif; ?>
+                                        
+                                        <?php 
+                                        // Tampilkan 5 halaman sekitar halaman aktif
+                                        $start_page = max(1, $page - 2);
+                                        $end_page = min($total_pages, $page + 2);
+                                        
+                                        for ($i = $start_page; $i <= $end_page; $i++): 
+                                        ?>
+                                            <li class="page-item <?= ($i == $page) ? 'active' : '' ?>">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $i;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <?= $i ?>
+                                                </a>
+                                            </li>
+                                        <?php endfor; ?>
+                                        
+                                        <?php if ($page < $total_pages): ?>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $page + 1;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-right"></i>
+                                                </a>
+                                            </li>
+                                            <li class="page-item">
+                                                <a class="page-link" href="?<?php 
+                                                    $params = $_GET;
+                                                    $params['page'] = $total_pages;
+                                                    echo http_build_query($params);
+                                                ?>">
+                                                    <i class="fas fa-angle-double-right"></i>
+                                                </a>
+                                            </li>
+                                        <?php endif; ?>
+                                    </ul>
+                                </nav>
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <?php include 'footer.php'; ?>
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    // Auto close alert
+    setTimeout(function() {
+        $(".alert").alert('close');
+    }, 5000);
+    
+    // Prevent form submission on Enter key
+    $('form').on('keyup keypress', function(e) {
+        var keyCode = e.keyCode || e.which;
+        if (keyCode === 13 && !$(e.target).is('textarea, select')) {
+            e.preventDefault();
+            return false;
+        }
+    });
+    
+    // Reset page to 1 when search form is submitted
+    $('#searchForm').submit(function() {
+        $(this).find('input[name="page"]').val(1);
+    });
+});
+</script>
+
+<style>
+.dropdown-menu {
+    min-width: 320px;
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.dropdown-item {
+    padding: 8px 15px;
+    font-size: 13px;
+}
+
+.dropdown-item:active {
+    background-color: #f8f9fa;
+    color: #212529;
+}
+
+.dropdown-divider {
+    margin: 5px 0;
+}
+
+.dropdown-toggle {
+    min-width: 130px;
+}
+
+.badge {
+    font-size: 11px;
+    padding: 3px 6px;
+}
+
+.text-purple {
+    color: #6f42c1 !important;
+}
+
+.pagination .page-item.active .page-link {
+    background-color: #007bff;
+    border-color: #007bff;
+}
+
+@media (max-width: 768px) {
+    .dropdown-menu {
+        min-width: 280px;
+        max-height: 400px;
+    }
+    
+    .dropdown-item {
+        font-size: 12px;
+        padding: 6px 12px;
+    }
+    
+    .pagination {
+        flex-wrap: wrap;
+    }
+}
+</style>
+</body>
+</html>
+<?php
+$koneksi->close();
+?>

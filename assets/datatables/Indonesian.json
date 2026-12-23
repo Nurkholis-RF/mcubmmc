@@ -1,0 +1,164 @@
+{
+    "processing": "Sedang memproses...",
+    "search": "Pencarian:",
+    "lengthMenu": "Tampilkan _MENU_ entri",
+    "info": "Menampilkan _START_ sampai _END_ dari _TOTAL_ entri",
+    "infoEmpty": "Menampilkan 0 sampai 0 dari 0 entri",
+    "infoFiltered": "(disaring dari _MAX_ entri keseluruhan)",
+    "infoPostFix": "",
+    "loadingRecords": "Sedang memuat...",
+    "zeroRecords": "Tidak ditemukan data yang sesuai",
+    "emptyTable": "Tidak ada data yang tersedia pada tabel ini",
+    "paginate": {
+        "first": "Pertama",
+        "previous": "Sebelumnya",
+        "next": "Selanjutnya",
+        "last": "Terakhir"
+    },
+    "aria": {
+        "sortAscending": ": aktifkan untuk mengurutkan kolom menaik",
+        "sortDescending": ": aktifkan untuk mengurutkan kolom menurun"
+    },
+    "autoFill": {
+        "cancel": "Batalkan",
+        "fill": "Isi semua sel dengan <i>%d<\/i>",
+        "fillHorizontal": "Isi sel secara horizontal",
+        "fillVertical": "Isi sel secara vertikal"
+    },
+    "buttons": {
+        "collection": "Kumpulan <span class=\"ui-button-icon-primary ui-icon ui-icon-triangle-1-s\"><\/span>",
+        "colvis": "Visibilitas Kolom",
+        "colvisRestore": "Kembalikan visibilitas",
+        "copy": "Salin",
+        "copyKeys": "Tekan ctrl atau u2318 + C untuk menyalin data tabel ke papan clip-board sistem. <br \/> <br \/> Untuk membatalkan, klik pesan ini atau tekan escape.",
+        "copySuccess": {
+            "1": "1 baris disalin ke papan clip-board",
+            "_": "%d baris disalin ke papan clip-board"
+        },
+        "copyTitle": "Salin ke Papan clip-board",
+        "csv": "CSV",
+        "excel": "Excel",
+        "pageLength": {
+            "-1": "Tampilkan semua baris",
+            "_": "Tampilkan %d baris"
+        },
+        "pdf": "PDF",
+        "print": "Cetak",
+        "createState": "Buat keadaan",
+        "removeAllStates": "Hapus semua keadaan",
+        "removeState": "Hapus",
+        "renameState": "Ubah nama",
+        "savedStates": "Keadaan disimpan",
+        "stateRestore": "Keadaan %d",
+        "updateState": "Mutakhirkan"
+    },
+    "searchBuilder": {
+        "add": "Tambah Kondisi",
+        "button": {
+            "0": "Pembangun Pencarian",
+            "_": "Pembangun Pencarian (%d)"
+        },
+        "clearAll": "Bersihkan Semua",
+        "condition": "Kondisi",
+        "data": "Data",
+        "deleteTitle": "Hapus filter",
+        "leftTitle": "Ke Kiri",
+        "logicAnd": "Dan",
+        "logicOr": "Atau",
+        "rightTitle": "Ke Kanan",
+        "title": {
+            "0": "Pembangun Pencarian",
+            "_": "Pembangun Pencarian (%d)"
+        },
+        "value": "Nilai"
+    },
+    "searchPanes": {
+        "clearMessage": "Bersihkan Semua",
+        "collapse": {
+            "0": "Panel Pencarian",
+            "_": "Panel Pencarian (%d)"
+        },
+        "count": "{total}",
+        "countFiltered": "{shown} ({total})",
+        "emptyPanes": "Tidak Ada Panel Pencarian",
+        "loadMessage": "Memuat Panel Pencarian",
+        "title": "Filter Aktif - %d"
+    },
+    "select": {
+        "cells": {
+            "1": "1 sel terpilih",
+            "_": "%d sel terpilih"
+        },
+        "columns": {
+            "1": "1 kolom terpilih",
+            "_": "%d kolom terpilih"
+        }
+    },
+    "datetime": {
+        "previous": "Sebelumnya",
+        "next": "Selanjutnya",
+        "hours": "Jam",
+        "minutes": "Menit",
+        "seconds": "Detik",
+        "unknown": "-",
+        "amPm": [
+            "am",
+            "pm"
+        ],
+        "weekdays": [
+            "Min",
+            "Sen",
+            "Sel",
+            "Rab",
+            "Kam",
+            "Jum",
+            "Sab"
+        ],
+        "months": [
+            "Januari",
+            "Februari",
+            "Maret",
+            "April",
+            "Mei",
+            "Juni",
+            "Juli",
+            "Agustus",
+            "September",
+            "Oktober",
+            "November",
+            "Desember"
+        ]
+    },
+    "editor": {
+        "close": "Tutup",
+        "create": {
+            "button": "Buat",
+            "title": "Buat entri baru",
+            "submit": "Buat"
+        },
+        "edit": {
+            "button": "Ubah",
+            "title": "Ubah entri",
+            "submit": "Perbarui"
+        },
+        "remove": {
+            "button": "Hapus",
+            "title": "Hapus",
+            "submit": "Hapus",
+            "confirm": {
+                "_": "Apakah Anda yakin ingin menghapus %d baris?",
+                "1": "Apakah Anda yakin ingin menghapus 1 baris?"
+            }
+        },
+        "error": {
+            "system": "Terjadi kesalahan pada sistem. (<a target=\"\\\" rel=\"\\ nofollow\" href=\"\\\">Informasi Selebihnya<\/a>)."
+        },
+        "multi": {
+            "title": "Beberapa Nilai",
+            "info": "Item yang dipilih berisi nilai yang berbeda untuk input ini. Untuk mengedit dan mengatur semua item untuk input ini ke nilai yang sama, klik atau tekan di sini, jika tidak maka akan mempertahankan nilai masing-masing.",
+            "restore": "Urungkan Perubahan",
+            "noMulti": "Input ini dapat diubah satu per satu, tetapi bukan bagian dari grup."
+        }
+    },
+    "thousands": "."
+}

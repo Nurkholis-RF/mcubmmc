@@ -1,0 +1,460 @@
+/* SIDEBAR CUSTOM STYLES - DIUPDATE UNTUK STRUKTUR HTML TERBARU */
+
+/* Override utama */
+#accordionSidebar {
+    background: linear-gradient(180deg, #4e73df 0%, #224abe 100%) !important;
+    box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15) !important;
+    min-height: 100vh;
+    position: relative;
+    padding-bottom: 80px; /* Ruang untuk logout */
+}
+
+/* Brand styling */
+#accordionSidebar .sidebar-brand {
+    background: rgba(255, 255, 255, 0.1) !important;
+    margin: 1rem !important;
+    border-radius: 10px !important;
+    padding: 1rem 0 !important;
+    transition: all 0.3s ease !important;
+    text-decoration: none !important;
+}
+
+#accordionSidebar .sidebar-brand:hover {
+    background: rgba(255, 255, 255, 0.15) !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+}
+
+#accordionSidebar .sidebar-brand-icon {
+    color: #fff !important;
+    animation: pulse 2s infinite !important;
+    font-size: 1.8rem !important;
+}
+
+#accordionSidebar .sidebar-brand-text {
+    font-weight: 700 !important;
+    font-size: 1.1rem !important;
+    letter-spacing: 0.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Heading styling */
+#accordionSidebar .sidebar-heading {
+    color: rgba(255, 255, 255, 0.8) !important;
+    font-size: 0.75rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+    padding: 0 1rem !important;
+    margin-top: 1.5rem !important;
+    margin-bottom: 0.5rem !important;
+    font-weight: 600 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#accordionSidebar .sidebar-heading i {
+    font-size: 0.7rem !important;
+}
+
+/* Divider styling */
+#accordionSidebar .sidebar-divider {
+    border-top: 1px solid rgba(255, 255, 255, 0.15) !important;
+    margin: 1rem 0 !important;
+}
+
+#accordionSidebar .sidebar-divider.my-0 {
+    margin-top: 0 !important;
+    margin-bottom: 1rem !important;
+}
+
+#accordionSidebar .sidebar-divider.mt-3 {
+    margin-top: 1.5rem !important;
+}
+
+/* Nav items styling */
+#accordionSidebar .nav-item {
+    position: relative;
+}
+
+#accordionSidebar .nav-item.active .nav-link {
+    background: rgba(255, 255, 255, 0.15) !important;
+    border-left: 4px solid #fff !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+}
+
+#accordionSidebar .nav-link {
+    color: rgba(255, 255, 255, 0.8) !important;
+    padding: 0.85rem 1rem !important;
+    margin: 0.1rem 0.5rem !important;
+    border-radius: 8px !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    border: 1px solid transparent !important;
+    display: flex !important;
+    align-items: center !important;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+#accordionSidebar .nav-link:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #fff !important;
+    transform: translateX(5px) !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+#accordionSidebar .nav-link i:first-child {
+    width: 20px !important;
+    text-align: center !important;
+    margin-right: 10px !important;
+    flex-shrink: 0;
+}
+
+#accordionSidebar .nav-link span {
+    flex-grow: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#accordionSidebar .nav-link .float-right {
+    font-size: 0.85rem !important;
+    opacity: 0.7 !important;
+    transition: transform 0.3s !important;
+    flex-shrink: 0;
+    margin-left: auto;
+    margin-right: 0;
+    margin-top: 0 !important;
+}
+
+#accordionSidebar .nav-link.collapsed .fa-caret-down {
+    transform: rotate(-90deg) !important;
+}
+
+/* Collapse menu items */
+#accordionSidebar .collapse-inner {
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    box-shadow: 0 0.15rem 0.5rem rgba(0, 0, 0, 0.1) !important;
+    max-width: calc(100% - 1rem);
+    margin-left: 0.5rem;
+}
+
+#accordionSidebar .collapse-header {
+    color: #4e73df !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    padding: 0.75rem 1.5rem 0.5rem !important;
+    border-bottom: 1px solid #e3e6f0 !important;
+    background: #f8f9fc !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#accordionSidebar .collapse-header i {
+    font-size: 0.7rem !important;
+}
+
+#accordionSidebar .collapse-item {
+    padding: 0.65rem 1.5rem !important;
+    border-left: 3px solid transparent !important;
+    transition: all 0.2s ease !important;
+    color: #3a3b45 !important;
+    text-decoration: none !important;
+    display: flex !important;
+    align-items: center !important;
+    font-size: 0.9rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#accordionSidebar .collapse-item:hover {
+    background: #f8f9fc !important;
+    border-left: 3px solid #4e73df !important;
+    padding-left: 2rem !important;
+    color: #224abe !important;
+}
+
+#accordionSidebar .collapse-item i {
+    width: 20px !important;
+    text-align: center !important;
+    margin-right: 8px !important;
+    flex-shrink: 0;
+}
+
+#accordionSidebar .collapse-item span {
+    flex-grow: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* PERBAIKAN KHUSUS UNTUK "Jakarta Cardiovaskular" */
+#accordionSidebar .collapse-item[href="cardiovaskular.php"] span {
+    font-size: 0.85rem !important;
+    line-height: 1.2 !important;
+    word-break: break-word !important;
+    white-space: normal !important;
+    max-height: 2.4em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* Logout styling khusus */
+#accordionSidebar .logout-item {
+    position: absolute !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    padding: 0.5rem 1rem 1rem !important;
+    margin-top: auto !important;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.1)) !important;
+}
+
+#accordionSidebar .logout-link {
+    background: linear-gradient(45deg, #dc3545, #e74a3b) !important;
+    margin: 0 !important;
+    border-radius: 8px !important;
+    border: 2px solid rgba(255, 255, 255, 0.1) !important;
+    padding: 0.75rem 1rem !important;
+    text-decoration: none !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    display: block !important;
+}
+
+#accordionSidebar .logout-link:hover {
+    background: linear-gradient(45deg, #c82333, #d52a1a) !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 7px 20px rgba(220, 53, 69, 0.4) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+#accordionSidebar .logout-icon-container {
+    background: rgba(255, 255, 255, 0.2) !important;
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+}
+
+#accordionSidebar .logout-icon-container i {
+    font-size: 1.1rem !important;
+}
+
+#accordionSidebar .logout-text {
+    line-height: 1.3 !important;
+    flex-grow: 1 !important;
+    min-width: 0;
+    margin-left: 12px !important;
+}
+
+#accordionSidebar .logout-text span {
+    font-size: 0.95rem !important;
+    font-weight: 700 !important;
+    display: block !important;
+    color: #fff !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#accordionSidebar .logout-text small {
+    font-size: 0.75rem !important;
+    color: rgba(255, 255, 255, 0.9) !important;
+    font-weight: 400 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#accordionSidebar .logout-link .fa-chevron-right {
+    font-size: 0.85rem !important;
+    color: rgba(255, 255, 255, 0.8) !important;
+    align-self: center !important;
+    transition: transform 0.3s !important;
+    flex-shrink: 0;
+    margin-left: 8px;
+}
+
+#accordionSidebar .logout-link:hover .fa-chevron-right {
+    transform: translateX(3px) !important;
+    color: #fff !important;
+}
+
+/* PERBAIKAN KHUSUS UNTUK SIDEBAR TOGGLER */
+#accordionSidebar #sidebarToggle {
+    background: rgba(255, 255, 255, 0.15) !important;
+    width: 40px !important;
+    height: 40px !important;
+    color: white !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    border: 2px solid rgba(255, 255, 255, 0.2) !important;
+    margin: 1rem auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    outline: none !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+}
+
+#accordionSidebar #sidebarToggle:hover {
+    background: rgba(255, 255, 255, 0.25) !important;
+    transform: rotate(180deg) scale(1.1) !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+#accordionSidebar #sidebarToggle:active {
+    transform: rotate(180deg) scale(0.95) !important;
+}
+
+#accordionSidebar #sidebarToggle i {
+    font-size: 1.1rem !important;
+    transition: transform 0.3s !important;
+}
+
+#accordionSidebar.toggled #sidebarToggle i {
+    transform: rotate(180deg) !important;
+}
+
+/* Style untuk sidebar yang sedang minimized */
+#accordionSidebar.toggled {
+    width: 6.5rem !important;
+}
+
+#accordionSidebar.toggled .sidebar-brand-text,
+#accordionSidebar.toggled .nav-link span:not(.collapse-item span),
+#accordionSidebar.toggled .sidebar-heading,
+#accordionSidebar.toggled .logout-text span,
+#accordionSidebar.toggled .logout-text small,
+#accordionSidebar.toggled .nav-link .float-right,
+#accordionSidebar.toggled .logout-link .fa-chevron-right {
+    display: none !important;
+}
+
+#accordionSidebar.toggled .sidebar-brand {
+    padding: 1rem 0.5rem !important;
+    margin: 1rem 0.5rem !important;
+    justify-content: center !important;
+}
+
+#accordionSidebar.toggled .nav-link {
+    justify-content: center !important;
+    padding: 0.85rem 0.5rem !important;
+    margin: 0.1rem 0.3rem !important;
+}
+
+#accordionSidebar.toggled .nav-link i:first-child {
+    margin-right: 0 !important;
+    font-size: 1.2rem !important;
+}
+
+#accordionSidebar.toggled .logout-link {
+    padding: 0.75rem 0.5rem !important;
+    justify-content: center !important;
+}
+
+#accordionSidebar.toggled .logout-icon-container {
+    margin: 0 auto !important;
+}
+
+#accordionSidebar.toggled .logout-text {
+    display: none !important;
+}
+
+/* Animation for brand icon */
+@keyframes pulse {
+    0% {
+        transform: rotate(-15deg) scale(1);
+    }
+    50% {
+        transform: rotate(-15deg) scale(1.15);
+    }
+    100% {
+        transform: rotate(-15deg) scale(1);
+    }
+}
+
+/* Animasi dropdown arrow */
+@keyframes arrowBounce {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(2px);
+    }
+}
+
+#accordionSidebar .nav-link:hover .float-right {
+    animation: arrowBounce 0.5s ease infinite;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    #accordionSidebar {
+        min-height: auto !important;
+        padding-bottom: 70px;
+    }
+    
+    #accordionSidebar .logout-text small {
+        display: none !important;
+    }
+    
+    #accordionSidebar .sidebar-brand-text {
+        font-size: 1rem !important;
+    }
+    
+    #accordionSidebar .nav-link {
+        padding: 0.7rem 0.8rem !important;
+        margin: 0.1rem 0.3rem !important;
+    }
+    
+    #accordionSidebar .logout-link {
+        padding: 0.6rem 0.8rem !important;
+    }
+    
+    #accordionSidebar .logout-icon-container {
+        width: 35px !important;
+        height: 35px !important;
+    }
+    
+    /* Perbaikan untuk mobile */
+    #accordionSidebar .collapse-item[href="cardiovaskular.php"] span {
+        font-size: 0.8rem !important;
+        -webkit-line-clamp: 2;
+        max-height: 2.2em;
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    #accordionSidebar .collapse-inner {
+        background: #2d3748 !important;
+    }
+    
+    #accordionSidebar .collapse-header {
+        background: #1a202c !important;
+        color: #a0aec0 !important;
+        border-bottom-color: #4a5568 !important;
+    }
+    
+    #accordionSidebar .collapse-item {
+        color: #cbd5e0 !important;
+    }
+    
+    #accordionSidebar .collapse-item:hover {
+        background: #4a5568 !important;
+        color: #fff !important;
+    }
+}
