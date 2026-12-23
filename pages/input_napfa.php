@@ -331,43 +331,91 @@ try {
     $notif .= '<div class="alert alert-danger">Error fetching results: ' . $e->getMessage() . '</div>';
 }
 
-// Get patient list for NAPFA
+// Parameter filter
+$tanggal_mulai = $_GET['tanggal_mulai'] ?? date('Y-m-d', strtotime('-1 week'));
+$tanggal_selesai = $_GET['tanggal_selesai'] ?? date('Y-m-d');
+$perusahaan_filter = $_GET['perusahaan'] ?? '';
+$nama_filter = $_GET['nama'] ?? '';
+$page = max(1, (int)($_GET['page'] ?? 1));
+$per_page = 10;
+
+// Get patient list for NAPFA with filters and pagination
 $pasien_list = [];
+$total_records = 0;
+$total_pages = 0;
+$filter_conditions = ['r.tanggal >= ?', 'r.tanggal <= ?'];
+$filter_values = [$tanggal_mulai, $tanggal_selesai];
+$filter_types = 'ss';
+
+if ($perusahaan_filter !== '') {
+    $filter_conditions[] = "pr.nama_perusahaan LIKE ?";
+    $filter_values[] = '%' . $perusahaan_filter . '%';
+    $filter_types .= 's';
+}
+
+if ($nama_filter !== '') {
+    $filter_conditions[] = "p.nm_pasien LIKE ?";
+    $filter_values[] = '%' . $nama_filter . '%';
+    $filter_types .= 's';
+}
+
+$napfa_eligibility = "
+    (
+        r.paket_id IN (
+            SELECT DISTINCT pd.paket_id
+            FROM paket_detail pd
+            JOIN tindakan t ON pd.tindakan_id = t.id
+            WHERE t.kategori = 'NAPFA'
+        )
+        OR EXISTS (
+            SELECT 1 FROM tindakan t
+            WHERE FIND_IN_SET(t.id, r.tindakan_ids)
+            AND t.kategori = 'NAPFA'
+        )
+    )
+    AND NOT EXISTS (
+        SELECT 1 FROM napfa_results nr
+        WHERE nr.no_rkm_medis = r.no_rkm_medis
+        AND nr.tanggal_test >= r.tanggal
+    )
+";
+$where_clause = implode(' AND ', $filter_conditions) . ' AND ' . $napfa_eligibility;
+
 try {
-    $result = $koneksi->query("
-        SELECT DISTINCT r.id as registrasi_id, r.no_rkm_medis, p.nm_pasien, p.umur, p.jk, p.tgl_lahir,
-        IFNULL(pr.nama_perusahaan, 'Mandiri') as perusahaan,
+    $count_query = "
+        SELECT COUNT(DISTINCT r.id) AS total
+        FROM registrasi_mcu r
+        JOIN pasien p ON r.no_rkm_medis = p.no_rkm_medis
+        LEFT JOIN perusahaan pr ON r.kode_perusahaan = pr.kode_perusahaan
+        WHERE $where_clause
+    ";
+    $count_stmt = $koneksi->prepare($count_query);
+    $count_stmt->bind_param($filter_types, ...$filter_values);
+    $count_stmt->execute();
+    $count_result = $count_stmt->get_result();
+    $total_records = (int)$count_result->fetch_assoc()['total'];
+    $total_pages = (int)ceil($total_records / $per_page);
+    $page = $total_pages > 0 ? min($page, $total_pages) : 1;
+    $offset = ($page - 1) * $per_page;
+
+    $patient_query = "
+        SELECT DISTINCT r.id AS registrasi_id, r.no_rkm_medis, p.nm_pasien, p.umur, p.jk, p.tgl_lahir,
+        IFNULL(pr.nama_perusahaan, 'Mandiri') AS perusahaan,
         r.paket_id, r.tindakan_ids, r.tanggal
         FROM registrasi_mcu r
         JOIN pasien p ON r.no_rkm_medis = p.no_rkm_medis
         LEFT JOIN perusahaan pr ON r.kode_perusahaan = pr.kode_perusahaan
-        WHERE (
-            r.paket_id IN (
-                SELECT DISTINCT pd.paket_id 
-                FROM paket_detail pd
-                JOIN tindakan t ON pd.tindakan_id = t.id
-                WHERE t.kategori = 'NAPFA'
-            )
-            OR
-            EXISTS (
-                SELECT 1 FROM tindakan t
-                WHERE FIND_IN_SET(t.id, r.tindakan_ids)
-                AND t.kategori = 'NAPFA'
-            )
-        )
-        AND NOT EXISTS (
-            SELECT 1 FROM napfa_results nr
-            WHERE nr.no_rkm_medis = r.no_rkm_medis
-            AND nr.tanggal_test >= r.tanggal
-        )
-        ORDER BY r.tanggal DESC
-    ");
-    
-    if ($result) {
-        $pasien_list = $result->fetch_all(MYSQLI_ASSOC);
-    }
+        WHERE $where_clause
+        ORDER BY r.tanggal DESC, r.id DESC
+        LIMIT ? OFFSET ?
+    ";
+    $patient_stmt = $koneksi->prepare($patient_query);
+    $patient_values = array_merge($filter_values, [$per_page, $offset]);
+    $patient_stmt->bind_param($filter_types . 'ii', ...$patient_values);
+    $patient_stmt->execute();
+    $pasien_list = $patient_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 } catch (Exception $e) {
-    $notif .= '<div class="alert alert-danger">Error fetching patient data: ' . $e->getMessage() . '</div>';
+    $notif .= '<div class="alert alert-danger">Error fetching patient data: ' . htmlspecialchars($e->getMessage()) . '</div>';
 }
 
 // Get doctor list
@@ -380,12 +428,6 @@ try {
 } catch (Exception $e) {
     // Handle error silently
 }
-
-// Parameter filter
-$tanggal_mulai = $_GET['tanggal_mulai'] ?? date('Y-m-d', strtotime('-1 week'));
-$tanggal_selesai = $_GET['tanggal_selesai'] ?? date('Y-m-d');
-$perusahaan_filter = $_GET['perusahaan'] ?? '';
-$nama_filter = $_GET['nama'] ?? '';
 
 // =============================================================================
 // 5. INCLUDE KOMPONEN LAYOUT - MIRIP DENGAN CONTOH SEBELUMNYA
@@ -516,6 +558,55 @@ include 'sidebar.php';
                                                 <?php endforeach; ?>
                                             </tbody>
                                         </table>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mt-3">
+                                        <small class="text-muted">
+                                            Menampilkan <?= $total_records > 0 ? $offset + 1 : 0 ?>–<?= min($offset + count($pasien_list), $total_records) ?>
+                                            dari <?= $total_records ?> pasien
+                                        </small>
+                                        <?php if ($total_pages > 1): ?>
+                                            <?php
+                                            $pagination_params = [
+                                                'tanggal_mulai' => $tanggal_mulai,
+                                                'tanggal_selesai' => $tanggal_selesai,
+                                                'perusahaan' => $perusahaan_filter,
+                                                'nama' => $nama_filter
+                                            ];
+                                            $start_page = max(1, $page - 2);
+                                            $end_page = min($total_pages, $page + 2);
+                                            ?>
+                                            <nav aria-label="Navigasi halaman pasien">
+                                                <ul class="pagination pagination-sm mb-0">
+                                                    <li class="page-item <?= $page <= 1 ? 'disabled' : '' ?>">
+                                                        <a class="page-link" href="<?= htmlspecialchars('input_napfa.php?' . http_build_query($pagination_params + ['page' => max(1, $page - 1)]), ENT_QUOTES, 'UTF-8') ?>" aria-label="Sebelumnya">&laquo;</a>
+                                                    </li>
+                                                    <?php if ($start_page > 1): ?>
+                                                        <li class="page-item">
+                                                            <a class="page-link" href="<?= htmlspecialchars('input_napfa.php?' . http_build_query($pagination_params + ['page' => 1]), ENT_QUOTES, 'UTF-8') ?>">1</a>
+                                                        </li>
+                                                        <?php if ($start_page > 2): ?>
+                                                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                                                        <?php endif; ?>
+                                                    <?php endif; ?>
+                                                    <?php for ($page_number = $start_page; $page_number <= $end_page; $page_number++): ?>
+                                                        <li class="page-item <?= $page_number === $page ? 'active' : '' ?>">
+                                                            <a class="page-link" href="<?= htmlspecialchars('input_napfa.php?' . http_build_query($pagination_params + ['page' => $page_number]), ENT_QUOTES, 'UTF-8') ?>"><?= $page_number ?></a>
+                                                        </li>
+                                                    <?php endfor; ?>
+                                                    <?php if ($end_page < $total_pages): ?>
+                                                        <?php if ($end_page < $total_pages - 1): ?>
+                                                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                                                        <?php endif; ?>
+                                                        <li class="page-item">
+                                                            <a class="page-link" href="<?= htmlspecialchars('input_napfa.php?' . http_build_query($pagination_params + ['page' => $total_pages]), ENT_QUOTES, 'UTF-8') ?>"><?= $total_pages ?></a>
+                                                        </li>
+                                                    <?php endif; ?>
+                                                    <li class="page-item <?= $page >= $total_pages ? 'disabled' : '' ?>">
+                                                        <a class="page-link" href="<?= htmlspecialchars('input_napfa.php?' . http_build_query($pagination_params + ['page' => min($total_pages, $page + 1)]), ENT_QUOTES, 'UTF-8') ?>" aria-label="Berikutnya">&raquo;</a>
+                                                    </li>
+                                                </ul>
+                                            </nav>
+                                        <?php endif; ?>
                                     </div>
                                 <?php endif; ?>
                             </div>
