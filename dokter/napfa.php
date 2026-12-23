@@ -565,6 +565,11 @@ $koneksi->close();
     
     <?= $notif ?>
 
+    <div class="alert alert-info" role="note">
+        <i class="fas fa-info-circle mr-2"></i>
+        Untuk meninjau hasil NAPFA dan mengisi rekomendasi, klik nama pasien pada tabel.
+    </div>
+
     <div class="card shadow mb-4">
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-filter mr-2"></i>Filter Hasil NAPFA</h6>

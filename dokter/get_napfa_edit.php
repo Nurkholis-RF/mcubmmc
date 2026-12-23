@@ -69,6 +69,7 @@ if (!$data) {
 }
 
 $age = napfaAgeAtDate($data['tgl_lahir'], $data['tanggal_test'], $data['umur']);
+$previous_recommendation = trim((string)($data['rekomendasi'] ?? ''));
 $tests = [
     ['Sit up', 'sit_up', 'sit_up', 'kali'],
     ['Sit and reach', 'sit_reach', 'sit_reach', 'inchi'],
@@ -175,10 +176,18 @@ $format_test_value = function ($test, $key, $unit) use ($data, $summary, $escape
         <?php if ($is_occupational_specialist): ?>
             <div class="col-lg-5">
                 <div class="card border-warning recommendation-editor">
-                    <div class="card-header bg-light font-weight-bold">Rekomendasi Dokter Spesialis Okupasi</div>
+                    <div class="card-header bg-light font-weight-bold">
+                        <?= $previous_recommendation !== '' ? 'Edit Rekomendasi Dokter Spesialis Okupasi' : 'Rekomendasi Dokter Spesialis Okupasi' ?>
+                    </div>
                     <div class="card-body">
                         <p class="small text-muted" id="recommendationReviewHint">Tinjau seluruh hasil pemeriksaan pada panel pratinjau untuk mengaktifkan rekomendasi.</p>
-                        <label for="napfa_rekomendasi">Rekomendasi</label>
+                        <?php if ($previous_recommendation !== ''): ?>
+                            <div class="alert alert-secondary">
+                                <strong>Rekomendasi sebelumnya</strong>
+                                <div class="mt-2"><?= nl2br($escape($previous_recommendation)) ?></div>
+                            </div>
+                        <?php endif; ?>
+                        <label for="napfa_rekomendasi"><?= $previous_recommendation !== '' ? 'Perbarui rekomendasi' : 'Rekomendasi' ?></label>
                         <textarea name="rekomendasi" id="napfa_rekomendasi" class="form-control" rows="8" required disabled><?= $escape($data['rekomendasi'] ?? '') ?></textarea>
                     </div>
                 </div>
