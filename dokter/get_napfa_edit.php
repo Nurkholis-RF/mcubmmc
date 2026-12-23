@@ -67,6 +67,10 @@ if (!$data) {
     http_response_code(404);
     exit('<div class="alert alert-danger mb-0">Data hasil NAPFA tidak ditemukan.</div>');
 }
+if (!napfaHasTestEntries($data)) {
+    http_response_code(409);
+    exit('<div class="alert alert-warning mb-0">Hasil pemeriksaan NAPFA belum diinput oleh petugas.</div>');
+}
 
 $age = napfaAgeAtDate($data['tgl_lahir'], $data['tanggal_test'], $data['umur']);
 $previous_recommendation = trim((string)($data['rekomendasi'] ?? ''));

@@ -102,7 +102,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_recommendation
         $_SESSION['error_message'] = 'Tinjau seluruh hasil pemeriksaan NAPFA sebelum menyimpan rekomendasi.';
     } else {
         try {
-            $record_stmt = $koneksi->prepare("SELECT id FROM napfa_results WHERE id = ? LIMIT 1");
+            $record_stmt = $koneksi->prepare("
+                SELECT sit_up, sit_reach, push_up, broad_jump, shuttle_run, run_walk_time,
+                       sit_up_keterangan, sit_reach_keterangan, push_up_keterangan,
+                       broad_jump_keterangan, shuttle_run_keterangan, run_walk_keterangan
+                FROM napfa_results
+                WHERE id = ?
+                LIMIT 1
+            ");
             if (!$record_stmt) {
                 throw new Exception('Gagal menyiapkan pemeriksaan hasil NAPFA.');
             }
@@ -110,11 +117,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_recommendation
             if (!$record_stmt->execute()) {
                 throw new Exception('Gagal memeriksa hasil NAPFA.');
             }
-            $record_exists = $record_stmt->get_result()->num_rows > 0;
+            $record = $record_stmt->get_result()->fetch_assoc();
             $record_stmt->close();
 
-            if (!$record_exists) {
+            if (!$record) {
                 $_SESSION['error_message'] = 'Hasil NAPFA tidak ditemukan.';
+            } elseif (!napfaHasTestEntries($record)) {
+                $_SESSION['error_message'] = 'Hasil pemeriksaan NAPFA belum diinput oleh petugas.';
             } else {
                 $update_stmt = $koneksi->prepare("UPDATE napfa_results SET rekomendasi = ?, dokter_rekomendasi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
                 if (!$update_stmt) {
@@ -503,10 +512,10 @@ try {
         }
         unset($napfaRow);
         $hasil_napfa_menunggu = array_values(array_filter($hasil_napfa, function ($row) {
-            return trim((string)($row['rekomendasi'] ?? '')) === '';
+            return napfaHasTestEntries($row) && trim((string)($row['rekomendasi'] ?? '')) === '';
         }));
         $hasil_napfa_selesai = array_values(array_filter($hasil_napfa, function ($row) {
-            return trim((string)($row['rekomendasi'] ?? '')) !== '';
+            return napfaHasTestEntries($row) && trim((string)($row['rekomendasi'] ?? '')) !== '';
         }));
     }
     $stmt->close();
@@ -542,6 +551,20 @@ try {
             SELECT 1 FROM napfa_results nr
             WHERE nr.no_rkm_medis = r.no_rkm_medis
             AND nr.tanggal_test >= r.tanggal
+            AND (
+                COALESCE(nr.sit_up, 0) > 0
+                OR COALESCE(nr.sit_reach, 0) > 0
+                OR COALESCE(nr.push_up, 0) > 0
+                OR COALESCE(nr.broad_jump, 0) > 0
+                OR COALESCE(nr.shuttle_run, 0) > 0
+                OR COALESCE(TRIM(nr.run_walk_time), '') <> ''
+                OR COALESCE(TRIM(nr.sit_up_keterangan), '') <> ''
+                OR COALESCE(TRIM(nr.sit_reach_keterangan), '') <> ''
+                OR COALESCE(TRIM(nr.push_up_keterangan), '') <> ''
+                OR COALESCE(TRIM(nr.broad_jump_keterangan), '') <> ''
+                OR COALESCE(TRIM(nr.shuttle_run_keterangan), '') <> ''
+                OR COALESCE(TRIM(nr.run_walk_keterangan), '') <> ''
+            )
         )
         AND (? = '' OR r.tanggal >= ?)
         AND (? = '' OR r.tanggal <= ?)
@@ -1527,8 +1550,22 @@ function calculateIMT() {
     // Initialize IMT calculation on page load
     calculateIMT();
 
+    var napfaPreviewRequest = null;
+    var napfaPreviewRequestId = 0;
+    $('#detailModal, #recommendationModal').on('hidden.bs.modal', function() {
+        napfaPreviewRequestId++;
+        if (napfaPreviewRequest) {
+            napfaPreviewRequest.abort();
+            napfaPreviewRequest = null;
+        }
+    });
+
     // Opening a patient preview also opens the recommendation editor for specialists.
     $(document).on('click', '.patient-napfa-preview', function() {
+        if (napfaPreviewRequest) {
+            napfaPreviewRequest.abort();
+        }
+        var requestId = ++napfaPreviewRequestId;
         var id = $(this).data('id');
         var canRecommend = Number($(this).data('can-recommend')) === 1;
         var recommendationMode = $(this).attr('data-recommendation-mode') === 'edit' ? 'edit' : 'create';
@@ -1554,45 +1591,56 @@ function calculateIMT() {
         }
 
         $modal.modal('show');
-        $.ajax({
+        napfaPreviewRequest = $.ajax({
             url: endpoint,
             type: 'GET',
             data: { id: id },
-            success: function(response) {
-                $content.html(response);
-                if (!canRecommend) {
+            cache: false
+        }).done(function(response) {
+            if (requestId !== napfaPreviewRequestId) {
+                return;
+            }
+            $content.html(response);
+            if (!canRecommend) {
+                return;
+            }
+
+            var preview = document.getElementById('recommendationPreview');
+            var $textarea = $('#napfa_rekomendasi');
+            var $reviewed = $('#napfa_preview_reviewed');
+            var $saveButton = $modal.find('button[name="submit_recommendation"]');
+            var $hint = $('#recommendationReviewHint');
+            if (!preview || !$textarea.length || !$reviewed.length) {
+                return;
+            }
+
+            function updateReviewState() {
+                if (preview.clientHeight === 0) {
                     return;
                 }
-
-                var preview = document.getElementById('recommendationPreview');
-                var $textarea = $('#napfa_rekomendasi');
-                var $reviewed = $('#napfa_preview_reviewed');
-                var $saveButton = $modal.find('button[name="submit_recommendation"]');
-                var $hint = $('#recommendationReviewHint');
-                if (!preview || !$textarea.length || !$reviewed.length) {
-                    return;
+                var hasReachedEnd = preview.scrollTop + preview.clientHeight >= preview.scrollHeight - 4;
+                if (hasReachedEnd) {
+                    $reviewed.val('1');
+                    $textarea.prop('disabled', false);
+                    $saveButton.prop('disabled', false);
+                    $hint.text('Seluruh hasil telah ditampilkan. Kolom rekomendasi sudah aktif.');
+                    $(preview).off('scroll', updateReviewState);
                 }
+            }
 
-                function updateReviewState() {
-                    if (preview.clientHeight === 0) {
-                        return;
-                    }
-                    var hasReachedEnd = preview.scrollTop + preview.clientHeight >= preview.scrollHeight - 4;
-                    if (hasReachedEnd) {
-                        $reviewed.val('1');
-                        $textarea.prop('disabled', false);
-                        $saveButton.prop('disabled', false);
-                        $hint.text('Seluruh hasil telah ditampilkan. Kolom rekomendasi sudah aktif.');
-                        $(preview).off('scroll', updateReviewState);
-                    }
-                }
-
-                $(preview).on('scroll', updateReviewState);
-                $modal.one('shown.bs.modal', updateReviewState);
-                updateReviewState();
-            },
-            error: function() {
-                $content.html('<div class="alert alert-danger mb-0">Gagal memuat pratinjau hasil NAPFA.</div>');
+            $(preview).on('scroll', updateReviewState);
+            $modal.one('shown.bs.modal', updateReviewState);
+            updateReviewState();
+        }).fail(function(xhr, status) {
+            if (status === 'abort' || requestId !== napfaPreviewRequestId) {
+                return;
+            }
+            $content.html(xhr.status === 409
+                ? '<div class="alert alert-warning mb-0">Hasil pemeriksaan NAPFA belum diinput oleh petugas.</div>'
+                : '<div class="alert alert-danger mb-0">Gagal memuat data hasil NAPFA.</div>');
+        }).always(function() {
+            if (requestId === napfaPreviewRequestId) {
+                napfaPreviewRequest = null;
             }
         });
     });

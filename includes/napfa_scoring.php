@@ -400,6 +400,28 @@ function napfaHasRecordedMeasurements($data)
     return trim((string)($data['run_walk_time'] ?? '')) !== '';
 }
 
+function napfaHasTestEntries($data)
+{
+    if (napfaHasRecordedMeasurements($data)) {
+        return true;
+    }
+
+    foreach ([
+        'sit_up_keterangan',
+        'sit_reach_keterangan',
+        'push_up_keterangan',
+        'broad_jump_keterangan',
+        'shuttle_run_keterangan',
+        'run_walk_keterangan'
+    ] as $field) {
+        if (trim((string)($data[$field] ?? '')) !== '') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function napfaBuildReportResults($data)
 {
     $age = napfaAgeAtDate($data['tgl_lahir'] ?? '', $data['tanggal_test'] ?? date('Y-m-d'), $data['umur'] ?? 0);
