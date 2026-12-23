@@ -307,6 +307,7 @@ if (isset($_SESSION['error'])) {
 // Get all NAPFA results for display
 $hasil_napfa = [];
 $hasil_napfa_menunggu = [];
+$hasil_napfa_selesai = [];
 try {
     $result = $koneksi->query("SELECT n.*, p.nm_pasien, p.umur, p.tgl_lahir, p.jk,
                               IFNULL(pr.nama_perusahaan, 'Mandiri') as perusahaan
@@ -325,6 +326,9 @@ try {
         unset($napfaRow);
         $hasil_napfa_menunggu = array_values(array_filter($hasil_napfa, function ($row) {
             return trim((string)($row['rekomendasi'] ?? '')) === '';
+        }));
+        $hasil_napfa_selesai = array_values(array_filter($hasil_napfa, function ($row) {
+            return trim((string)($row['rekomendasi'] ?? '')) !== '';
         }));
     }
 } catch (Exception $e) {
@@ -882,9 +886,6 @@ include 'sidebar.php';
                                                         <button type="button" class="btn btn-sm btn-info btn-detail" data-id="<?= (int)$row['id'] ?>" title="Detail">
                                                             <i class="fas fa-eye"></i>
                                                         </button>
-                                                        <a href="cetak_napfa.php?registrasi_mcu_id=<?= (int)$row['registrasi_mcu_id'] ?>" class="btn btn-sm btn-success" target="_blank" title="Cetak">
-                                                            <i class="fas fa-print"></i>
-                                                        </a>
                                                     </td>
                                                 </tr>
                                             <?php endforeach; ?>
@@ -926,15 +927,15 @@ include 'sidebar.php';
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php if (empty($hasil_napfa)): ?>
+                                        <?php if (empty($hasil_napfa_selesai)): ?>
                                             <tr>
                                                 <td colspan="8" class="text-center py-4">
                                                     <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
-                                                    <p class="text-muted">Tidak ada data hasil NAPFA</p>
+                                                    <p class="text-muted">Belum ada hasil NAPFA yang sudah direkomendasikan.</p>
                                                 </td>
                                             </tr>
                                         <?php else: ?>
-                                            <?php foreach ($hasil_napfa as $i => $row): ?>
+                                            <?php foreach ($hasil_napfa_selesai as $i => $row): ?>
                                             <tr>
                                                 <td class="text-center"><?= $i+1 ?></td>
                                                 <td><?= date('d-m-Y', strtotime($row['tanggal_test'])) ?></td>

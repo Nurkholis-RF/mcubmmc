@@ -68,6 +68,10 @@ try {
     if (!$data) {
         throw new Exception("Data hasil test NAPFA tidak ditemukan");
     }
+    if (trim((string)($data['rekomendasi'] ?? '')) === '') {
+        http_response_code(403);
+        exit('Hasil NAPFA belum dapat dicetak karena rekomendasi dokter spesialis okupasi belum tersedia.');
+    }
 
     $jenis_kelamin = ($data['jk'] == 'L') ? 'Laki-laki' : 'Perempuan';
     $umur = napfaAgeAtDate($data['tgl_lahir'], $data['tanggal_test'], $data['umur']) . ' tahun';
@@ -476,29 +480,7 @@ try {
                     <div class="test-title">REKOMENDASI</div>
                     <div class="test-content">
                         <div class="recommendation-text">
-                            <?php if ($napfa_report['complete']): ?>
-                                Aktivitas aerobik intensitas sedang 150–300 menit per minggu dan latihan penguatan otot minimal 2 kali per minggu, disesuaikan dengan hasil MCU.
-                                <?php if ($napfa_scores['sit_up'] > 0 && $napfa_scores['sit_up'] <= 2): ?>
-                                    <br>Sit-up: latihan crunch dan sit-up secara bertahap.
-                                <?php endif; ?>
-                                <?php if ($napfa_scores['sit_reach'] > 0 && $napfa_scores['sit_reach'] <= 2): ?>
-                                    <br>Sit &amp; Reach: latihan peregangan secara bertahap.
-                                <?php endif; ?>
-                                <?php if ($napfa_scores['push_up'] > 0 && $napfa_scores['push_up'] <= 2): ?>
-                                    <br>Push-up: latihan kekuatan lengan secara bertahap.
-                                <?php endif; ?>
-                                <?php if ($napfa_scores['broad_jump'] > 0 && $napfa_scores['broad_jump'] <= 2): ?>
-                                    <br>Standing Broad Jump: latihan daya ledak tungkai secara bertahap.
-                                <?php endif; ?>
-                                <?php if ($napfa_scores['shuttle_run'] > 0 && $napfa_scores['shuttle_run'] <= 2): ?>
-                                    <br>Shuttle Run: latihan kelincahan secara bertahap.
-                                <?php endif; ?>
-                                <?php if ($napfa_scores['rockport'] > 0 && $napfa_scores['rockport'] <= 2): ?>
-                                    <br>Rockport: tingkatkan latihan jalan cepat secara bertahap.
-                                <?php endif; ?>
-                            <?php else: ?>
-                                Lengkapi enam komponen tes terlebih dahulu agar rekomendasi kebugaran dapat dihitung.
-                            <?php endif; ?>
+                            <?= nl2br(htmlspecialchars(trim((string)($data['rekomendasi'] ?? '')))) ?>
                         </div>
                     </div>
                 </div>
