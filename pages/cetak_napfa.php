@@ -216,20 +216,27 @@ try {
             height: auto;
             max-height: 1.5cm;
         }
-        .recommendation-content {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
         .recommendation-section {
+            display: flex;
+            align-items: stretch;
+            gap: 16px;
             page-break-inside: avoid;
         }
+        .recommendation-column {
+            flex: 0 0 50%;
+            min-width: 0;
+        }
+        .improvement-section .test-title,
+        .improvement-section .test-content {
+            width: 50%;
+            box-sizing: border-box;
+        }
         .recommendation-text {
-            flex: 1 1 0;
             min-width: 0;
         }
         .ttd-section {
-            flex: 0 0 235px;
+            flex: 1 1 0;
+            min-width: 0;
             margin-top: 0;
             text-align: center;
             page-break-inside: avoid;
@@ -449,7 +456,7 @@ try {
                 </div>
             </div>
 
-            <div class="test-section">
+            <div class="test-section improvement-section">
                 <div class="test-title">KOMPONEN YANG PERLU DITINGKATKAN</div>
                 <div class="test-content">
                     <?= $napfa_improvements
@@ -459,50 +466,52 @@ try {
             </div>
 
             <div class="test-section recommendation-section">
-                <div class="test-title">REKOMENDASI</div>
-                <div class="test-content recommendation-content">
-                    <div class="recommendation-text">
-                        <?php if ($napfa_report['complete']): ?>
-                            Aktivitas aerobik intensitas sedang 150–300 menit per minggu dan latihan penguatan otot minimal 2 kali per minggu, disesuaikan dengan hasil MCU.
-                            <?php if ($napfa_scores['sit_up'] > 0 && $napfa_scores['sit_up'] <= 2): ?>
-                                <br>Sit-up: latihan crunch dan sit-up secara bertahap.
-                            <?php endif; ?>
-                            <?php if ($napfa_scores['sit_reach'] > 0 && $napfa_scores['sit_reach'] <= 2): ?>
-                                <br>Sit &amp; Reach: latihan peregangan secara bertahap.
-                            <?php endif; ?>
-                            <?php if ($napfa_scores['push_up'] > 0 && $napfa_scores['push_up'] <= 2): ?>
-                                <br>Push-up: latihan kekuatan lengan secara bertahap.
-                            <?php endif; ?>
-                            <?php if ($napfa_scores['broad_jump'] > 0 && $napfa_scores['broad_jump'] <= 2): ?>
-                                <br>Standing Broad Jump: latihan daya ledak tungkai secara bertahap.
-                            <?php endif; ?>
-                            <?php if ($napfa_scores['shuttle_run'] > 0 && $napfa_scores['shuttle_run'] <= 2): ?>
-                                <br>Shuttle Run: latihan kelincahan secara bertahap.
-                            <?php endif; ?>
-                            <?php if ($napfa_scores['rockport'] > 0 && $napfa_scores['rockport'] <= 2): ?>
-                                <br>Rockport: tingkatkan latihan jalan cepat secara bertahap.
-                            <?php endif; ?>
-                        <?php else: ?>
-                            Lengkapi enam komponen tes terlebih dahulu agar rekomendasi kebugaran dapat dihitung.
-                        <?php endif; ?>
-                    </div>
-
-                    <div class="ttd-section">
-                        <div class="ttd-container">
-                            <p style="text-align: center;">Mengetahui</p>
-                            <?php if (isset($qrCodeUrl)): ?>
-                                <div class="qr-code-container">
-                                    <img src="<?= $qrCodeUrl ?>" alt="QR Code">
-                                </div>
+                <div class="recommendation-column">
+                    <div class="test-title">REKOMENDASI</div>
+                    <div class="test-content">
+                        <div class="recommendation-text">
+                            <?php if ($napfa_report['complete']): ?>
+                                Aktivitas aerobik intensitas sedang 150–300 menit per minggu dan latihan penguatan otot minimal 2 kali per minggu, disesuaikan dengan hasil MCU.
+                                <?php if ($napfa_scores['sit_up'] > 0 && $napfa_scores['sit_up'] <= 2): ?>
+                                    <br>Sit-up: latihan crunch dan sit-up secara bertahap.
+                                <?php endif; ?>
+                                <?php if ($napfa_scores['sit_reach'] > 0 && $napfa_scores['sit_reach'] <= 2): ?>
+                                    <br>Sit &amp; Reach: latihan peregangan secara bertahap.
+                                <?php endif; ?>
+                                <?php if ($napfa_scores['push_up'] > 0 && $napfa_scores['push_up'] <= 2): ?>
+                                    <br>Push-up: latihan kekuatan lengan secara bertahap.
+                                <?php endif; ?>
+                                <?php if ($napfa_scores['broad_jump'] > 0 && $napfa_scores['broad_jump'] <= 2): ?>
+                                    <br>Standing Broad Jump: latihan daya ledak tungkai secara bertahap.
+                                <?php endif; ?>
+                                <?php if ($napfa_scores['shuttle_run'] > 0 && $napfa_scores['shuttle_run'] <= 2): ?>
+                                    <br>Shuttle Run: latihan kelincahan secara bertahap.
+                                <?php endif; ?>
+                                <?php if ($napfa_scores['rockport'] > 0 && $napfa_scores['rockport'] <= 2): ?>
+                                    <br>Rockport: tingkatkan latihan jalan cepat secara bertahap.
+                                <?php endif; ?>
                             <?php else: ?>
-                                <div style="width:100px;height:100px;background-color:#f8d7da;color:#721c24;margin:0 auto 10px;">
-                                    <?= isset($qrError) ? htmlspecialchars($qrError) : 'QR Code tidak tersedia' ?>
-                                </div>
+                                Lengkapi enam komponen tes terlebih dahulu agar rekomendasi kebugaran dapat dihitung.
                             <?php endif; ?>
-                            <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
-                            <div class="ttd-line"></div>
-                            <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
                         </div>
+                    </div>
+                </div>
+
+                <div class="ttd-section">
+                    <div class="ttd-container">
+                        <p style="text-align: center;">Mengetahui</p>
+                        <?php if (isset($qrCodeUrl)): ?>
+                            <div class="qr-code-container">
+                                <img src="<?= $qrCodeUrl ?>" alt="QR Code">
+                            </div>
+                        <?php else: ?>
+                            <div style="width:100px;height:100px;background-color:#f8d7da;color:#721c24;margin:0 auto 10px;">
+                                <?= isset($qrError) ? htmlspecialchars($qrError) : 'QR Code tidak tersedia' ?>
+                            </div>
+                        <?php endif; ?>
+                        <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
+                        <div class="ttd-line"></div>
+                        <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
                     </div>
                 </div>
             </div>

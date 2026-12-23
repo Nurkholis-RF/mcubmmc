@@ -216,20 +216,27 @@ try {
             height: auto;
             max-height: 1.5cm;
         }
-        .recommendation-content {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
         .recommendation-section {
+            display: flex;
+            align-items: stretch;
+            gap: 16px;
             page-break-inside: avoid;
         }
+        .recommendation-column {
+            flex: 0 0 50%;
+            min-width: 0;
+        }
+        .improvement-section .test-title,
+        .improvement-section .test-content {
+            width: 50%;
+            box-sizing: border-box;
+        }
         .recommendation-text {
-            flex: 1 1 0;
             min-width: 0;
         }
         .ttd-section {
-            flex: 0 0 235px;
+            flex: 1 1 0;
+            min-width: 0;
             margin-top: 0;
             text-align: center;
             page-break-inside: avoid;
@@ -449,7 +456,7 @@ try {
                 </div>
             </div>
 
-            <div class="test-section">
+            <div class="test-section improvement-section">
                 <div class="test-title">KOMPONEN YANG PERLU DITINGKATKAN</div>
                 <div class="test-content">
                     <?= $napfa_improvements
@@ -459,30 +466,32 @@ try {
             </div>
 
             <div class="test-section recommendation-section">
-                <div class="test-title">REKOMENDASI</div>
-                <div class="test-content recommendation-content">
-                    <div class="recommendation-text">
-                        <?= trim((string)($data['rekomendasi'] ?? '')) !== ''
-                            ? nl2br(htmlspecialchars($data['rekomendasi']))
-                            : 'Belum ada rekomendasi yang diisi.' ?>
-                    </div>
-
-                    <div class="ttd-section">
-                        <div class="ttd-container">
-                            <p style="text-align: center;">Mengetahui</p>
-                            <?php if (isset($qrCodeUrl)): ?>
-                                <div class="qr-code-container">
-                                    <img src="<?= $qrCodeUrl ?>" alt="QR Code">
-                                </div>
-                            <?php else: ?>
-                                <div style="width:100px;height:100px;background-color:#f8d7da;color:#721c24;margin:0 auto 10px;">
-                                    <?= isset($qrError) ? htmlspecialchars($qrError) : 'QR Code tidak tersedia' ?>
-                                </div>
-                            <?php endif; ?>
-                            <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
-                            <div class="ttd-line"></div>
-                            <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
+                <div class="recommendation-column">
+                    <div class="test-title">REKOMENDASI</div>
+                    <div class="test-content">
+                        <div class="recommendation-text">
+                            <?= trim((string)($data['rekomendasi'] ?? '')) !== ''
+                                ? nl2br(htmlspecialchars($data['rekomendasi']))
+                                : 'Belum ada rekomendasi yang diisi.' ?>
                         </div>
+                    </div>
+                </div>
+
+                <div class="ttd-section">
+                    <div class="ttd-container">
+                        <p style="text-align: center;">Mengetahui</p>
+                        <?php if (isset($qrCodeUrl)): ?>
+                            <div class="qr-code-container">
+                                <img src="<?= $qrCodeUrl ?>" alt="QR Code">
+                            </div>
+                        <?php else: ?>
+                            <div style="width:100px;height:100px;background-color:#f8d7da;color:#721c24;margin:0 auto 10px;">
+                                <?= isset($qrError) ? htmlspecialchars($qrError) : 'QR Code tidak tersedia' ?>
+                            </div>
+                        <?php endif; ?>
+                        <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
+                        <div class="ttd-line"></div>
+                        <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
                     </div>
                 </div>
             </div>
