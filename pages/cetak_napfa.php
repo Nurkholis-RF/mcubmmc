@@ -225,11 +225,13 @@ try {
         .recommendation-column {
             flex: 0 0 50%;
             min-width: 0;
+            margin-left: 8px;
         }
         .improvement-section .test-title,
         .improvement-section .test-content {
             width: 50%;
             box-sizing: border-box;
+            margin-left: 8px;
         }
         .recommendation-text {
             min-width: 0;
@@ -251,12 +253,6 @@ try {
             text-align: center;
             white-space: nowrap;
             font-size: 9pt;
-        }
-        .ttd-line {
-            width: 100%;
-            height: 1px;
-            border-bottom: 1px solid #000;
-            margin: 0 auto 5px;
         }
         .ttd-sip {
             font-size: 8pt;
@@ -510,7 +506,6 @@ try {
                             </div>
                         <?php endif; ?>
                         <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
-                        <div class="ttd-line"></div>
                         <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
                     </div>
                 </div>
