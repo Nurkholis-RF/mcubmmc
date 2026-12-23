@@ -216,14 +216,29 @@ try {
             height: auto;
             max-height: 1.5cm;
         }
+        .recommendation-signature {
+            display: flex;
+            align-items: stretch;
+            gap: 12px;
+            margin-bottom: 15px;
+            page-break-inside: avoid;
+        }
+        .recommendation-section {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+        .test-section.recommendation-section {
+            margin-bottom: 0;
+        }
         .ttd-section {
-            margin-top: 20px;
-            text-align: right;
+            flex: 0 0 150px;
+            margin-top: 0;
+            text-align: center;
+            page-break-inside: avoid;
         }
         .ttd-container {
-            display: inline-block;
+            display: block;
             text-align: center;
-            margin-left: 50px;
         }
         .ttd-name {
             font-weight: bold;
@@ -231,7 +246,7 @@ try {
             text-align: center;
         }
         .ttd-line {
-            width: 200px;
+            width: 100%;
             height: 1px;
             border-bottom: 1px solid #000;
             margin: 0 auto 5px;
@@ -295,6 +310,9 @@ try {
         @media print {
             .no-print {
                 display: none;
+            }
+            .page {
+                min-height: 0;
             }
             .footer {
                 position: fixed;
@@ -440,30 +458,32 @@ try {
                 </div>
             </div>
 
-            <div class="test-section">
-                <div class="test-title">REKOMENDASI</div>
-                <div class="test-content">
-                    <?= trim((string)($data['rekomendasi'] ?? '')) !== ''
-                        ? nl2br(htmlspecialchars($data['rekomendasi']))
-                        : 'Belum ada rekomendasi yang diisi.' ?>
+            <div class="recommendation-signature">
+                <div class="test-section recommendation-section">
+                    <div class="test-title">REKOMENDASI</div>
+                    <div class="test-content">
+                        <?= trim((string)($data['rekomendasi'] ?? '')) !== ''
+                            ? nl2br(htmlspecialchars($data['rekomendasi']))
+                            : 'Belum ada rekomendasi yang diisi.' ?>
+                    </div>
                 </div>
-            </div>
 
-            <div class="ttd-section">
-                <div class="ttd-container">
-                    <p style="text-align: center;">Mengetahui</p>
-                    <?php if (isset($qrCodeUrl)): ?>
-                        <div class="qr-code-container">
-                            <img src="<?= $qrCodeUrl ?>" alt="QR Code">
-                        </div>
-                    <?php else: ?>
-                        <div style="width:100px;height:100px;background-color:#f8d7da;color:#721c24;margin:0 auto 10px;">
-                            <?= isset($qrError) ? htmlspecialchars($qrError) : 'QR Code tidak tersedia' ?>
-                        </div>
-                    <?php endif; ?>
-                    <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
-                    <div class="ttd-line"></div>
-                    <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
+                <div class="ttd-section">
+                    <div class="ttd-container">
+                        <p style="text-align: center;">Mengetahui</p>
+                        <?php if (isset($qrCodeUrl)): ?>
+                            <div class="qr-code-container">
+                                <img src="<?= $qrCodeUrl ?>" alt="QR Code">
+                            </div>
+                        <?php else: ?>
+                            <div style="width:100px;height:100px;background-color:#f8d7da;color:#721c24;margin:0 auto 10px;">
+                                <?= isset($qrError) ? htmlspecialchars($qrError) : 'QR Code tidak tersedia' ?>
+                            </div>
+                        <?php endif; ?>
+                        <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
+                        <div class="ttd-line"></div>
+                        <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
+                    </div>
                 </div>
             </div>
         </div>
