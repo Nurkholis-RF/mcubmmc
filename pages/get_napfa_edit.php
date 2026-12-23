@@ -28,6 +28,10 @@ if (isset($_GET['id'])) {
         
         if ($result && $result->num_rows > 0) {
             $data = $result->fetch_assoc();
+            if (trim((string)($data['rekomendasi'] ?? '')) !== '') {
+                http_response_code(403);
+                exit('<div class="alert alert-warning">Hasil NAPFA tidak dapat diedit karena dokter sudah memberikan rekomendasi.</div>');
+            }
             $edit_age = napfaAgeAtDate($data['tgl_lahir'], $data['tanggal_test'], $data['umur']);
             $edit_sex = $data['jk'];
             $edit_tests = [

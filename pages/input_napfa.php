@@ -71,6 +71,38 @@ if (isset($_GET['delete_id'])) {
 // Handle form submission for editing NAPFA result
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
     $edit_id = intval($_POST['edit_id']);
+    if ($edit_id <= 0) {
+        $_SESSION['error'] = 'Data hasil NAPFA tidak valid.';
+        header("Location: input_napfa.php");
+        exit;
+    }
+
+    $edit_lock_stmt = $koneksi->prepare("SELECT rekomendasi FROM napfa_results WHERE id = ? LIMIT 1");
+    if (!$edit_lock_stmt) {
+        $_SESSION['error'] = 'Status rekomendasi tidak dapat diverifikasi. Hasil NAPFA tidak diubah.';
+        header("Location: input_napfa.php");
+        exit;
+    }
+    $edit_lock_stmt->bind_param('i', $edit_id);
+    if (!$edit_lock_stmt->execute()) {
+        $edit_lock_stmt->close();
+        $_SESSION['error'] = 'Status rekomendasi tidak dapat diverifikasi. Hasil NAPFA tidak diubah.';
+        header("Location: input_napfa.php");
+        exit;
+    }
+    $edit_lock = $edit_lock_stmt->get_result()->fetch_assoc();
+    $edit_lock_stmt->close();
+    if (!$edit_lock) {
+        $_SESSION['error'] = 'Data hasil NAPFA tidak ditemukan.';
+        header("Location: input_napfa.php");
+        exit;
+    }
+    if (trim((string)($edit_lock['rekomendasi'] ?? '')) !== '') {
+        $_SESSION['error'] = 'Hasil NAPFA tidak dapat diubah karena dokter sudah memberikan rekomendasi.';
+        header("Location: input_napfa.php");
+        exit;
+    }
+
     $no_rkm_medis = $koneksi->real_escape_string($_POST['no_rkm_medis'] ?? '');
     $tanggal_test = $koneksi->real_escape_string($_POST['tanggal_test'] ?? '');
     $tinggi_badan = floatval($_POST['tinggi_badan'] ?? 0);
@@ -156,9 +188,28 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
                 total_score = $total_score,
                 kategori = '$kategori',
                 updated_at = CURRENT_TIMESTAMP
-                WHERE id = $edit_id";
+                WHERE id = $edit_id
+                  AND (rekomendasi IS NULL OR TRIM(rekomendasi) = '')";
         
         if ($koneksi->query($sql)) {
+            if ($koneksi->affected_rows === 0) {
+                $status_stmt = $koneksi->prepare("SELECT rekomendasi FROM napfa_results WHERE id = ? LIMIT 1");
+                if (!$status_stmt) {
+                    throw new Exception('Status hasil NAPFA tidak dapat diverifikasi. Perubahan tidak disimpan.');
+                }
+                $status_stmt->bind_param('i', $edit_id);
+                if (!$status_stmt->execute()) {
+                    $status_stmt->close();
+                    throw new Exception('Status hasil NAPFA tidak dapat diverifikasi. Perubahan tidak disimpan.');
+                }
+                $status = $status_stmt->get_result()->fetch_assoc();
+                $status_stmt->close();
+                if (!$status || trim((string)($status['rekomendasi'] ?? '')) !== '') {
+                    $_SESSION['error'] = 'Hasil NAPFA tidak dapat diubah karena dokter sudah memberikan rekomendasi.';
+                    header("Location: input_napfa.php");
+                    exit;
+                }
+            }
             $_SESSION['sukses'] = 'Hasil NAPFA berhasil diperbarui';
             header("Location: input_napfa.php");
             exit;
@@ -962,9 +1013,6 @@ include 'sidebar.php';
                                                 <td class="text-center">
                                                     <button class="btn btn-sm btn-info btn-detail" data-id="<?= $row['id'] ?>" title="Detail">
                                                         <i class="fas fa-eye"></i>
-                                                    </button>
-                                                    <button class="btn btn-sm btn-warning btn-edit" data-id="<?= $row['id'] ?>" title="Edit">
-                                                        <i class="fas fa-edit"></i>
                                                     </button>
                                                     <a href="cetak_napfa.php?registrasi_mcu_id=<?= $row['registrasi_mcu_id'] ?>" 
                                                        class="btn btn-sm btn-success" target="_blank" title="Cetak">

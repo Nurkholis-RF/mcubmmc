@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $kategori = $_POST['kategori'];
     $napfa_id = $_POST['napfa_id'];
 
-    $current_stmt = $koneksi->prepare('SELECT shuttle_run, run_walk_time FROM napfa_results WHERE id = ?');
+    $current_stmt = $koneksi->prepare('SELECT shuttle_run, run_walk_time, rekomendasi FROM napfa_results WHERE id = ?');
     $current_stmt->bind_param('i', $napfa_id);
     $current_stmt->execute();
     $current_result = $current_stmt->get_result();
@@ -58,6 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     if (!$current_result_data) {
         http_response_code(404);
         die('Hasil NAPFA tidak ditemukan.');
+    }
+    if (trim((string)($current_result_data['rekomendasi'] ?? '')) !== '') {
+        http_response_code(403);
+        die('Hasil NAPFA tidak dapat diubah karena dokter sudah memberikan rekomendasi.');
     }
 
     if ((string)$shuttle_run !== (string)$current_result_data['shuttle_run'] &&
@@ -103,7 +107,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         run_walk_keterangan = ?, 
         total_score = ?, 
         kategori = ? 
-        WHERE id = ?";
+        WHERE id = ?
+          AND (rekomendasi IS NULL OR TRIM(rekomendasi) = '')";
     
     $stmt_update = $koneksi->prepare($sql_update);
     // Bind parameter: 'ssdddsiisdisdisdisdisssii'
@@ -119,6 +124,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     );
 
     if ($stmt_update->execute()) {
+        if ($stmt_update->affected_rows === 0) {
+            $status_stmt = $koneksi->prepare('SELECT rekomendasi FROM napfa_results WHERE id = ?');
+            if (!$status_stmt) {
+                die('Status hasil NAPFA tidak dapat diverifikasi. Perubahan tidak disimpan.');
+            }
+            $status_stmt->bind_param('i', $napfa_id);
+            if (!$status_stmt->execute()) {
+                $status_stmt->close();
+                die('Status hasil NAPFA tidak dapat diverifikasi. Perubahan tidak disimpan.');
+            }
+            $status = $status_stmt->get_result()->fetch_assoc();
+            $status_stmt->close();
+            if (!$status) {
+                http_response_code(404);
+                die('Hasil NAPFA tidak ditemukan.');
+            }
+            if (trim((string)($status['rekomendasi'] ?? '')) !== '') {
+                http_response_code(403);
+                die('Hasil NAPFA tidak dapat diubah karena dokter sudah memberikan rekomendasi.');
+            }
+        }
         // Redirect untuk menghindari resubmission dan memuat ulang data baru
         header("Location: " . $_SERVER['PHP_SELF'] . "?registrasi_mcu_id=" . $registrasi_mcu_id . "&no_rkm_medis=" . $no_rkm_medis . "&success=1");
         exit();
@@ -146,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 if (!$data_napfa) {
     die('<div class="error-page"><div class="error-code">404</div><div class="error-message">Hasil tes NAPFA untuk pemeriksaan ini belum tersedia.</div></div>');
 }
+$is_napfa_locked = trim((string)($data_napfa['rekomendasi'] ?? '')) !== '';
 
 // Query untuk data pasien
  $query_pasien = $koneksi->prepare("
@@ -744,8 +771,12 @@ function getKategoriColor($kategori) {
 
     <script>
         let isEditMode = false;
+        const isNapfaLocked = <?= json_encode($is_napfa_locked) ?>;
 
         function toggleEditMode() {
+            if (isNapfaLocked) {
+                return;
+            }
             isEditMode = !isEditMode;
             const form = document.getElementById('napfaForm');
             const viewElements = form.querySelectorAll('.view-value');
@@ -785,11 +816,13 @@ function getKategoriColor($kategori) {
             
             // Tampilkan tombol Edit di container bawah
             const actionButtonsContainer = document.getElementById('actionButtonsContainer');
-            actionButtonsContainer.innerHTML = `
-                <button type="button" class="btn btn-edit" onclick="toggleEditMode()">
-                    <i class="fas fa-edit"></i> Edit Data
-                </button>
-            `;
+            actionButtonsContainer.innerHTML = isNapfaLocked
+                ? '<div class="alert alert-info mb-0">Hasil NAPFA sudah direkomendasikan dan tidak dapat diubah.</div>'
+                : `
+                    <button type="button" class="btn btn-edit" onclick="toggleEditMode()">
+                        <i class="fas fa-edit"></i> Edit Data
+                    </button>
+                `;
         });
     </script>
 </body>

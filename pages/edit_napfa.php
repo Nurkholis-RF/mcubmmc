@@ -38,6 +38,10 @@ try {
     }
     
     $data = $result->fetch_assoc();
+    if (trim((string)($data['rekomendasi'] ?? '')) !== '') {
+        http_response_code(403);
+        exit('<div class="alert alert-warning">Hasil NAPFA tidak dapat diedit karena dokter sudah memberikan rekomendasi.</div>');
+    }
 } catch (Exception $e) {
     echo '<div class="alert alert-danger">Error: ' . $e->getMessage() . '</div>';
     exit;

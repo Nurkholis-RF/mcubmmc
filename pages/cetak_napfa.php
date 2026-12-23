@@ -229,13 +229,13 @@ try {
             page-break-inside: avoid;
         }
         .recommendation-column {
-            flex: 0 0 55%;
+            flex: 0 0 60%;
             min-width: 0;
             margin-left: 12px;
         }
         .improvement-section .test-title,
         .improvement-section .test-content {
-            width: 55%;
+            width: 60%;
             box-sizing: border-box;
             margin-left: 12px;
         }
