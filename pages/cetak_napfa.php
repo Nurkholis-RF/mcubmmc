@@ -49,14 +49,14 @@ try {
             rm.jenis_pembiayaan,
             pr.nama_perusahaan as perusahaan,
             rm.kode_perusahaan,
-            d.nama as nama_dokter,
-            d.jabatan as jabatan_dokter,
-            d.sip as sip_dokter
+            dr.nama as nama_dokter,
+            dr.jabatan as jabatan_dokter,
+            dr.sip as sip_dokter
         FROM napfa_results n 
         JOIN pasien p ON n.no_rkm_medis = p.no_rkm_medis
         JOIN registrasi_mcu rm ON n.registrasi_mcu_id = rm.id
         LEFT JOIN perusahaan pr ON rm.kode_perusahaan = pr.kode_perusahaan
-        LEFT JOIN dokter d ON n.dokter_pemeriksa = d.nik
+        LEFT JOIN dokter dr ON n.dokter_rekomendasi = dr.nik
         WHERE n.registrasi_mcu_id = ?
     ");
     

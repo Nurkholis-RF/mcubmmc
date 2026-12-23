@@ -38,6 +38,7 @@ if ($koneksi->connect_error) {
 
 // Set charset to prevent encoding issues
 $koneksi->set_charset("utf8mb4");
+$petugas_input = $koneksi->real_escape_string(trim((string)$_SESSION['user']));
 
 // =============================================================================
 // 3. FUNGSI PEMBANTU
@@ -109,8 +110,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
     $berat_badan = floatval($_POST['berat_badan'] ?? 0);
     $imt = floatval($_POST['imt'] ?? 0);
     $lingkar_perut = floatval($_POST['lingkar_perut'] ?? 0);
-    $dokter_pemeriksa = $koneksi->real_escape_string($_POST['dokter_pemeriksa'] ?? '');
-    
     // Test results
     $sit_up = intval($_POST['sit_up'] ?? 0);
     $sit_up_score = intval($_POST['sit_up_score'] ?? 0);
@@ -166,7 +165,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
                 berat_badan = $berat_badan,
                 imt = $imt,
                 lingkar_perut = $lingkar_perut,
-                dokter_pemeriksa = '$dokter_pemeriksa',
                 sit_up = $sit_up,
                 sit_up_score = $sit_up_score,
                 sit_up_keterangan = '$sit_up_keterangan',
@@ -229,8 +227,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
     $berat_badan = floatval($_POST['berat_badan'] ?? 0);
     $imt = floatval($_POST['imt'] ?? 0);
     $lingkar_perut = floatval($_POST['lingkar_perut'] ?? 0);
-    $dokter_pemeriksa = $koneksi->real_escape_string($_POST['dokter_pemeriksa'] ?? '');
-    
     // Test results
     $sit_up = intval($_POST['sit_up'] ?? 0);
     $sit_up_score = intval($_POST['sit_up_score'] ?? 0);
@@ -283,7 +279,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
         
         $sql = "INSERT INTO napfa_results 
             (no_rkm_medis, registrasi_mcu_id, tanggal_test, tinggi_badan, berat_badan, 
-             imt, lingkar_perut, dokter_pemeriksa,
+             imt, lingkar_perut, dokter_pemeriksa, petugas_input,
              sit_up, sit_up_score, sit_up_keterangan,
              sit_reach, sit_reach_score, sit_reach_keterangan,
              push_up, push_up_score, push_up_keterangan,
@@ -299,7 +295,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
                 $berat_badan,
                 $imt,
                 $lingkar_perut,
-                '$dokter_pemeriksa',
+                '',
+                '$petugas_input',
                 $sit_up,
                 $sit_up_score,
                 '$sit_up_keterangan',
@@ -471,17 +468,6 @@ try {
     $pasien_list = $patient_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 } catch (Exception $e) {
     $notif .= '<div class="alert alert-danger">Error fetching patient data: ' . htmlspecialchars($e->getMessage()) . '</div>';
-}
-
-// Get doctor list
-$dokter_list = [];
-try {
-    $result_dokter = $koneksi->query("SELECT nik, nama, sip FROM dokter ORDER BY nama");
-    if ($result_dokter) {
-        $dokter_list = $result_dokter->fetch_all(MYSQLI_ASSOC);
-    }
-} catch (Exception $e) {
-    // Handle error silently
 }
 
 // =============================================================================
@@ -712,42 +698,29 @@ include 'sidebar.php';
                                 </div>
 
                                 <div class="row mb-4">
-                                    <div class="col-md-2">
+                                    <div class="col-md-3">
                                         <div class="form-group">
                                             <label class="font-weight-bold">Tinggi Badan (cm) <span class="text-danger">*</span></label>
                                             <input type="number" step="0.1" name="tinggi_badan" id="tinggi_badan" class="form-control" required>
                                         </div>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-3">
                                         <div class="form-group">
                                             <label class="font-weight-bold">Berat Badan (kg) <span class="text-danger">*</span></label>
                                             <input type="number" step="0.1" name="berat_badan" id="berat_badan" class="form-control" required>
                                         </div>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-3">
                                         <div class="form-group">
                                             <label class="font-weight-bold">IMT</label>
                                             <input type="text" id="imt_display" class="form-control" readonly style="background-color: #e9ecef;">
                                             <input type="hidden" name="imt" id="imt_value">
                                         </div>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-3">
                                         <div class="form-group">
                                             <label class="font-weight-bold">Lingkar Perut (cm)</label>
                                             <input type="number" step="0.1" name="lingkar_perut" class="form-control">
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="form-group">
-                                            <label class="font-weight-bold">Dokter Pemeriksa <span class="text-danger">*</span></label>
-                                            <select name="dokter_pemeriksa" class="form-control" required>
-                                                <option value="">-- Pilih Dokter --</option>
-                                                <?php foreach ($dokter_list as $dokter): ?>
-                                                <option value="<?= htmlspecialchars($dokter['nik']) ?>">
-                                                    <?= htmlspecialchars($dokter['nama']) ?> (<?= htmlspecialchars($dokter['sip']) ?>)
-                                                </option>
-                                                <?php endforeach; ?>
-                                            </select>
                                         </div>
                                     </div>
                                 </div>

@@ -116,11 +116,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_recommendation
             if (!$record_exists) {
                 $_SESSION['error_message'] = 'Hasil NAPFA tidak ditemukan.';
             } else {
-                $update_stmt = $koneksi->prepare("UPDATE napfa_results SET rekomendasi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+                $update_stmt = $koneksi->prepare("UPDATE napfa_results SET rekomendasi = ?, dokter_rekomendasi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
                 if (!$update_stmt) {
                     throw new Exception('Gagal menyiapkan penyimpanan rekomendasi.');
                 }
-                $update_stmt->bind_param('si', $recommendation, $recommendation_id);
+                $update_stmt->bind_param('ssi', $recommendation, $valid_dokter_nik, $recommendation_id);
                 if (!$update_stmt->execute()) {
                     throw new Exception('Gagal menyimpan rekomendasi NAPFA.');
                 }
@@ -199,8 +199,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
     
     try {
         $submission = napfaBuildSubmission($koneksi, $_POST);
+        $recommendation_text = trim((string)$submission['rekomendasi']);
+        $recommendation_author = $recommendation_text !== ''
+            ? "'" . $koneksi->real_escape_string($valid_dokter_nik) . "'"
+            : 'NULL';
         $recommendation_update = $is_occupational_specialist && array_key_exists('rekomendasi', $_POST)
-            ? ", rekomendasi = '" . $koneksi->real_escape_string($submission['rekomendasi']) . "'"
+            ? ", rekomendasi = '" . $koneksi->real_escape_string($recommendation_text) . "', dokter_rekomendasi = $recommendation_author"
             : '';
         $sit_up = $submission['sit_up'];
         $sit_up_score = $submission['sit_up_score'];
@@ -307,6 +311,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
         $rekomendasi = $is_occupational_specialist
             ? $koneksi->real_escape_string($submission['rekomendasi'])
             : '';
+        $recommendation_author = trim((string)$rekomendasi) !== ''
+            ? "'" . $koneksi->real_escape_string($valid_dokter_nik) . "'"
+            : 'NULL';
         $sit_up = $submission['sit_up'];
         $sit_up_score = $submission['sit_up_score'];
         $sit_up_keterangan = $submission['sit_up_keterangan'];
@@ -339,7 +346,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
              broad_jump, broad_jump_score, broad_jump_keterangan,
              shuttle_run, shuttle_run_score, shuttle_run_keterangan,
              run_walk_time, run_walk_score, run_walk_keterangan,
-             total_score, kategori, rekomendasi)
+             total_score, kategori, rekomendasi, dokter_rekomendasi)
             VALUES (
                 '$no_rkm_medis',
                 $registrasi_mcu_id,
@@ -369,7 +376,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
                 '$run_walk_keterangan',
                 $total_score,
                 '$kategori',
-                '$rekomendasi'
+                '$rekomendasi',
+                $recommendation_author
             )";
         
         if ($koneksi->query($sql)) {
