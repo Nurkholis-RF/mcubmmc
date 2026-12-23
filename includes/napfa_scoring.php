@@ -103,6 +103,21 @@ function napfaParseTimeSeconds($time)
     return $totalSeconds;
 }
 
+function napfaParseRockportInputTime($time)
+{
+    $time = trim((string)$time);
+    if (!preg_match('/^(\d{1,2}):([0-5]\d)$/', $time, $matches)) {
+        throw new InvalidArgumentException('Waktu Rockport harus menggunakan format MM:SS, contoh 10:49.');
+    }
+
+    $totalSeconds = ((int)$matches[1] * 60) + (int)$matches[2];
+    if ($totalSeconds <= 0) {
+        throw new InvalidArgumentException('Waktu Rockport harus lebih dari nol.');
+    }
+
+    return $totalSeconds;
+}
+
 function napfaFormatTime($time)
 {
     $seconds = napfaParseTimeSeconds($time);
@@ -336,7 +351,10 @@ function napfaBuildSubmission($connection, $post)
 
     $rockportTime = trim((string)($post['run_walk_time'] ?? ''));
     if (!isset($notAssessed['rockport']) && $rockportTime === '') {
-        throw new InvalidArgumentException('Masukkan waktu Rockport dengan format menit:detik.');
+        throw new InvalidArgumentException('Masukkan waktu Rockport dengan format MM:SS, contoh 10:49.');
+    }
+    if (!isset($notAssessed['rockport'])) {
+        napfaParseRockportInputTime($rockportTime);
     }
     $measurements['rockport'] = isset($notAssessed['rockport']) ? '' : $rockportTime;
     $fields['run_walk_time'] = isset($notAssessed['rockport']) ? '' : napfaFormatTime($rockportTime);

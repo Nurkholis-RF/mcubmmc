@@ -40,18 +40,9 @@
     }
 
     function parseTime(value) {
-        var parts = String(value).trim().replace(/[,.]/g, ':').split(':');
-        if (parts.length === 2) {
-            parts.unshift('0');
-        }
-        if (parts.length !== 3 || parts.some(function (part) { return !/^\d+$/.test(part); })) {
-            return null;
-        }
-        var hours = Number(parts[0]);
-        var minutes = Number(parts[1]);
-        var seconds = Number(parts[2]);
-        if (minutes > 59 || seconds > 59) return null;
-        var totalSeconds = hours * 3600 + minutes * 60 + seconds;
+        var match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value).trim());
+        if (!match) return null;
+        var totalSeconds = Number(match[1]) * 60 + Number(match[2]);
         return totalSeconds > 0 ? totalSeconds : null;
     }
 
@@ -152,7 +143,7 @@
             if (score === null) {
                 $score.val('');
                 var invalidLabel = test === 'rockport'
-                    ? 'Waktu tidak valid (MM:SS)'
+                    ? 'Gunakan format MM:SS, contoh 10:49'
                     : ((test === 'broad_jump' || test === 'shuttle_run') && Number(value) <= 0
                         ? 'Hasil harus lebih dari nol atau ditandai tidak dinilai'
                         : 'Umur atau jenis kelamin tidak didukung');

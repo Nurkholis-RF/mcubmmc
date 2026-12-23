@@ -247,7 +247,7 @@ try {
                                 <td>5</td>
                                 <td>4x10m Shuttle Run</td>
                                 <td>
-                                    <input type="number" step="0.1" name="shuttle_run" class="form-control result-input napfa-test" value="<?= htmlspecialchars($data['shuttle_run']) ?>">
+                                    <input type="number" step="0.1" min="0" name="shuttle_run" class="form-control result-input napfa-test" value="<?= htmlspecialchars($data['shuttle_run']) ?>" placeholder="Detik, contoh 12.2">
                                     <label class="small"><input type="checkbox" name="not_assessed[shuttle_run]" value="1" class="napfa-not-assessed" <?= isset($edit_not_assessed['shuttle_run']) ? 'checked' : '' ?>> Tidak dinilai</label>
                                     <input type="text" name="not_assessed_reason[shuttle_run]" class="form-control form-control-sm napfa-not-assessed-reason" value="<?= htmlspecialchars($edit_not_assessed['shuttle_run'] ?? '') ?>" placeholder="Alasan" <?= isset($edit_not_assessed['shuttle_run']) ? '' : 'disabled' ?>>
                                 </td>
@@ -262,7 +262,7 @@ try {
                                 <td>6</td>
                                 <td>Rockport 1.609 km</td>
                                 <td>
-                                    <input type="text" name="run_walk_time" class="form-control result-input napfa-test" value="<?= htmlspecialchars($data['run_walk_time']) ?>" placeholder="MM:SS">
+                                    <input type="text" name="run_walk_time" class="form-control result-input napfa-test" value="<?= htmlspecialchars($data['run_walk_time']) ?>" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49">
                                     <label class="small"><input type="checkbox" name="not_assessed[rockport]" value="1" class="napfa-not-assessed" <?= isset($edit_not_assessed['rockport']) ? 'checked' : '' ?>> Tidak dinilai</label>
                                     <input type="text" name="not_assessed_reason[rockport]" class="form-control form-control-sm napfa-not-assessed-reason" value="<?= htmlspecialchars($edit_not_assessed['rockport'] ?? '') ?>" placeholder="Alasan" <?= isset($edit_not_assessed['rockport']) ? '' : 'disabled' ?>>
                                 </td>

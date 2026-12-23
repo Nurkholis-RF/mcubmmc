@@ -2,6 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 include '../conf/koneksi.php';
+require_once __DIR__ . '/../includes/napfa_scoring.php';
 
  $registrasi_mcu_id = $_GET['registrasi_mcu_id'] ?? null;
  $no_rkm_medis = $_GET['no_rkm_medis'] ?? null;
@@ -47,6 +48,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $total_score = $_POST['total_score'];
     $kategori = $_POST['kategori'];
     $napfa_id = $_POST['napfa_id'];
+
+    $current_stmt = $koneksi->prepare('SELECT shuttle_run, run_walk_time FROM napfa_results WHERE id = ?');
+    $current_stmt->bind_param('i', $napfa_id);
+    $current_stmt->execute();
+    $current_result = $current_stmt->get_result();
+    $current_result_data = $current_result->fetch_assoc();
+    $current_stmt->close();
+    if (!$current_result_data) {
+        http_response_code(404);
+        die('Hasil NAPFA tidak ditemukan.');
+    }
+
+    if ((string)$shuttle_run !== (string)$current_result_data['shuttle_run'] &&
+        $shuttle_run !== '' && (!is_numeric($shuttle_run) || (float)$shuttle_run <= 0)) {
+        http_response_code(422);
+        die('Waktu 4x10m Shuttle Run harus berupa detik desimal, contoh 12.2.');
+    }
+
+    if ((string)$run_walk_time !== (string)$current_result_data['run_walk_time'] && $run_walk_time !== '') {
+        try {
+            napfaParseRockportInputTime($run_walk_time);
+        } catch (InvalidArgumentException $e) {
+            http_response_code(422);
+            die(htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+        }
+    }
 
     // Query UPDATE
     $sql_update = "UPDATE napfa_results SET 
@@ -640,7 +667,7 @@ function getKategoriColor($kategori) {
                                         <td><strong>Shuttle Run</strong></td>
                                         <td>
                                             <span class="view-value"><?= number_format($data_napfa['shuttle_run'], 2) ?> detik</span>
-                                            <input type="number" step="0.01" class="edit-value" name="shuttle_run" value="<?= $data_napfa['shuttle_run'] ?>" style="display:none; width: 80px;">
+                                            <input type="number" step="0.1" min="0" class="edit-value" name="shuttle_run" value="<?= $data_napfa['shuttle_run'] ?>" placeholder="Detik, contoh 12.2" style="display:none; width: 120px;">
                                         </td>
                                         <td>
                                             <span class="view-value score-badge <?= ($data_napfa['shuttle_run_score'] >= 3) ? 'score-high' : (($data_napfa['shuttle_run_score'] >= 2) ? 'score-medium' : 'score-low') ?>"><?= $data_napfa['shuttle_run_score'] ?></span>
@@ -658,10 +685,10 @@ function getKategoriColor($kategori) {
                                         </td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Run/Walk</strong></td>
+                                        <td><strong>Rockport 1.609 km</strong></td>
                                         <td>
                                             <span class="view-value"><?= $data_napfa['run_walk_time'] ?></span>
-                                            <input type="text" class="edit-value" name="run_walk_time" value="<?= $data_napfa['run_walk_time'] ?>" style="display:none; width: 100px;">
+                                            <input type="text" class="edit-value" name="run_walk_time" value="<?= $data_napfa['run_walk_time'] ?>" placeholder="MM:SS, contoh 10:49" title="Gunakan format MM:SS, contoh 10:49" maxlength="5" style="display:none; width: 140px;">
                                         </td>
                                         <td>
                                             <span class="view-value score-badge <?= ($data_napfa['run_walk_score'] >= 3) ? 'score-high' : (($data_napfa['run_walk_score'] >= 2) ? 'score-medium' : 'score-low') ?>"><?= $data_napfa['run_walk_score'] ?></span>

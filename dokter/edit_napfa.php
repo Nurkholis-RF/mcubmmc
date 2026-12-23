@@ -205,7 +205,7 @@ try {
                                 <td>5</td>
                                 <td>4x10m Shuttle Run</td>
                                 <td>
-                                    <input type="number" step="0.01" name="shuttle_run" class="form-control shuttle-run-input" value="<?= htmlspecialchars($data['shuttle_run']) ?>" placeholder="detik">
+                                    <input type="number" step="0.1" min="0" name="shuttle_run" class="form-control shuttle-run-input" value="<?= htmlspecialchars($data['shuttle_run']) ?>" placeholder="Detik, contoh 12.2">
                                 </td>
                                 <td>
                                     <input type="number" name="shuttle_run_score" class="form-control score-input" value="<?= htmlspecialchars($data['shuttle_run_score']) ?>" placeholder="Score">
@@ -216,9 +216,9 @@ try {
                             </tr>
                             <tr>
                                 <td>6</td>
-                                <td>2.4 km Run Walk Time</td>
+                                <td>Rockport 1.609 km</td>
                                 <td>
-                                    <input type="text" name="run_walk_time" class="form-control run-walk-input" value="<?= htmlspecialchars($data['run_walk_time']) ?>" placeholder="menit:detik">
+                                    <input type="text" name="run_walk_time" class="form-control run-walk-input" value="<?= htmlspecialchars($data['run_walk_time']) ?>" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49">
                                 </td>
                                 <td>
                                     <input type="number" name="run_walk_score" class="form-control score-input" value="<?= htmlspecialchars($data['run_walk_score']) ?>" placeholder="Score">

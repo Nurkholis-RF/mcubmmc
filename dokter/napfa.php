@@ -666,7 +666,7 @@ try {
                                         <td>5</td>
                                         <td>4x10m Shuttle Run</td>
                                         <td>
-                                            <input type="number" step="0.1" name="shuttle_run" class="form-control result-input napfa-test" min="0" required oninput="calculateShuttleRunScore(this)">
+                                            <input type="number" step="0.1" name="shuttle_run" class="form-control result-input napfa-test" min="0" placeholder="Detik, contoh 12.2" required oninput="calculateShuttleRunScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[shuttle_run]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[shuttle_run]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -683,7 +683,7 @@ try {
                                         <td>6</td>
                                         <td>Rockport 1.609 km</td>
                                         <td>
-                                            <input type="text" name="run_walk_time" class="form-control result-input napfa-test" placeholder="MM:SS" required oninput="calculateRunWalkScore(this)">
+                                            <input type="text" name="run_walk_time" class="form-control result-input napfa-test" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49" required oninput="calculateRunWalkScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[rockport]" class="napfa-not-assessed"> Tidak dinilai (mis. berhenti berjalan)</label>
                                             <input type="text" name="not_assessed_reason[rockport]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -712,7 +712,6 @@ try {
                                 </tbody>
                             </table>
                         </div>
-                        <p class="small text-muted">Nilai Sit &amp; Reach diisi dalam inci. Skor total dihitung setelah enam tes lengkap; jika tes tidak dilakukan, isi alasan dan hasil keseluruhan ditandai tidak lengkap.</p>
                         <div class="form-group mt-3">
                             <label for="rekomendasi_baru">Rekomendasi Dokter</label>
                             <textarea name="rekomendasi" id="rekomendasi_baru" class="form-control" rows="4" placeholder="Tuliskan rekomendasi pemeriksaan atau tindak lanjut"></textarea>
@@ -1038,13 +1037,15 @@ function calculateRunWalkScore(value) {
     var score = 0;
     var keterangan = '';
     
-    // Konversi waktu string ke menit
-    var timeParts = value.split(':');
-    var hours = parseInt(timeParts[0]) || 0;
-    var minutes = parseInt(timeParts[1]) || 0;
-    var seconds = parseInt(timeParts[2]) || 0;
-    
-    var totalMinutes = hours * 60 + minutes + seconds / 60;
+    var match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value).trim());
+    if (!match || Number(match[1]) * 60 + Number(match[2]) <= 0) {
+        $('input[name="run_walk_score"]').val('');
+        $('input[name="run_walk_keterangan"]').val('Waktu tidak valid (MM:SS, contoh 10:49)');
+        calculateTotalScore();
+        return;
+    }
+
+    var totalMinutes = Number(match[1]) + Number(match[2]) / 60;
     
     if (totalMinutes <= 10) {
         score = 5;
