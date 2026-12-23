@@ -449,7 +449,7 @@ $filter_medical_record = isset($_GET['no_rkm_medis']) && is_string($_GET['no_rkm
     : '';
 
 $requested_tab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : '';
-$active_tab = in_array($requested_tab, ['menunggu', 'selesai'], true)
+$active_tab = in_array($requested_tab, ['pemeriksaan', 'menunggu', 'selesai'], true)
     ? $requested_tab
     : (isset($_SESSION['show_results_tab']) ? 'selesai' : 'menunggu');
 
@@ -514,10 +514,10 @@ try {
     $notif .= '<div class="alert alert-danger">Error fetching results: ' . $e->getMessage() . '</div>';
 }
 
-// Get patient list for NAPFA
- $pasien_list = [];
+// Get NAPFA registrations that have not been tested yet.
+$pasien_list = [];
 try {
-    $result = $koneksi->query("
+    $pending_exam_stmt = $koneksi->prepare("
         SELECT DISTINCT r.id as registrasi_id, r.no_rkm_medis, p.nm_pasien, p.umur, p.jk, p.tgl_lahir,
         IFNULL(pr.nama_perusahaan, 'Mandiri') as perusahaan,
         r.paket_id, r.tindakan_ids, r.tanggal
@@ -543,14 +543,39 @@ try {
             WHERE nr.no_rkm_medis = r.no_rkm_medis
             AND nr.tanggal_test >= r.tanggal
         )
+        AND (? = '' OR r.tanggal >= ?)
+        AND (? = '' OR r.tanggal <= ?)
+        AND (? = '' OR p.nm_pasien LIKE ?)
+        AND (? = '' OR IFNULL(pr.nama_perusahaan, 'Mandiri') LIKE ?)
+        AND (? = '' OR r.no_rkm_medis LIKE ?)
         ORDER BY r.tanggal DESC
     ");
-    
-    if ($result) {
-        $pasien_list = $result->fetch_all(MYSQLI_ASSOC);
+    if (!$pending_exam_stmt) {
+        throw new Exception('Gagal menyiapkan daftar pasien yang menunggu pemeriksaan.');
     }
+    $name_like = '%' . $filter_name . '%';
+    $company_like = '%' . $filter_company . '%';
+    $medical_record_like = '%' . $filter_medical_record . '%';
+    $pending_exam_stmt->bind_param(
+        'ssssssssss',
+        $filter_start,
+        $filter_start,
+        $filter_end,
+        $filter_end,
+        $filter_name,
+        $name_like,
+        $filter_company,
+        $company_like,
+        $filter_medical_record,
+        $medical_record_like
+    );
+    if (!$pending_exam_stmt->execute()) {
+        throw new Exception('Gagal mengambil daftar pasien yang menunggu pemeriksaan.');
+    }
+    $pasien_list = $pending_exam_stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $pending_exam_stmt->close();
 } catch (Exception $e) {
-    $notif .= '<div class="alert alert-danger">Error fetching patient data: ' . $e->getMessage() . '</div>';
+    $notif .= '<div class="alert alert-danger">Gagal memuat pasien yang menunggu pemeriksaan NAPFA: ' . htmlspecialchars($e->getMessage()) . '</div>';
 }
 
 // Get doctor list - TAMPILKAN NAMA DOKTER TAPI SIMPAN NIK
@@ -579,7 +604,7 @@ $koneksi->close();
 
     <div class="alert alert-info" role="note">
         <i class="fas fa-info-circle mr-2"></i>
-        Untuk meninjau hasil NAPFA dan mengisi rekomendasi, klik nama pasien pada tabel.
+        Untuk meninjau hasil NAPFA serta mengisi atau memperbarui rekomendasi, klik nama pasien pada tab Menunggu Rekomendasi atau Selesai.
     </div>
 
     <div class="card shadow mb-4">
@@ -650,6 +675,11 @@ $koneksi->close();
 
     <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
         <li class="nav-item">
+            <a class="nav-link <?= $active_tab === 'pemeriksaan' ? 'active' : '' ?>" id="pemeriksaan-tab" data-toggle="tab" href="#pemeriksaan" role="tab">
+                <i class="fas fa-user-clock mr-1"></i> Menunggu Pemeriksaan
+            </a>
+        </li>
+        <li class="nav-item">
             <a class="nav-link <?= $active_tab === 'menunggu' ? 'active' : '' ?>" id="menunggu-tab" data-toggle="tab" href="#menunggu" role="tab">
                 <i class="fas fa-clipboard-check mr-1"></i> Menunggu Rekomendasi
             </a>
@@ -662,6 +692,46 @@ $koneksi->close();
     </ul>
 
     <div class="tab-content" id="myTabContent">
+        <div class="tab-pane fade <?= $active_tab === 'pemeriksaan' ? 'show active' : '' ?>" id="pemeriksaan" role="tabpanel">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Pasien Menunggu Pemeriksaan NAPFA</h6>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($pasien_list)): ?>
+                        <div class="alert alert-success mb-0">Tidak ada pasien yang menunggu pemeriksaan NAPFA.</div>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="table table-bordered" id="examPendingTable">
+                                <thead>
+                                    <tr>
+                                        <th>No</th>
+                                        <th>Tanggal Daftar</th>
+                                        <th>No. RM</th>
+                                        <th>Nama Pasien</th>
+                                        <th>Perusahaan</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($pasien_list as $i => $patient): ?>
+                                        <tr>
+                                            <td><?= $i + 1 ?></td>
+                                            <td><?= !empty($patient['tanggal']) ? date('d-m-Y', strtotime($patient['tanggal'])) : 'N/A' ?></td>
+                                            <td><?= htmlspecialchars($patient['no_rkm_medis']) ?></td>
+                                            <td><?= htmlspecialchars($patient['nm_pasien']) ?></td>
+                                            <td class="company-column"><?= htmlspecialchars($patient['perusahaan'] ?? '-') ?></td>
+                                            <td><span class="badge badge-warning">Belum diperiksa</span></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
         <?php if (false): ?>
         <div class="tab-pane fade <?= !isset($_SESSION['show_results_tab']) ? 'show active' : '' ?>" id="input" role="tabpanel">
             <form method="post" id="napfaForm" class="napfa-form-context">
@@ -963,7 +1033,7 @@ $koneksi->close();
                                             <td><?= !empty($row['tanggal_test']) ? date('d-m-Y', strtotime($row['tanggal_test'])) : 'N/A' ?></td>
                                             <td><?= htmlspecialchars($row['no_rkm_medis']) ?></td>
                                             <td>
-                                                <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="<?= $is_occupational_specialist ? '1' : '0' ?>">
+                                                <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="<?= $is_occupational_specialist ? '1' : '0' ?>" data-recommendation-mode="create">
                                                     <?= htmlspecialchars($row['nm_pasien']) ?>
                                                 </button>
                                             </td>
@@ -1023,7 +1093,7 @@ $koneksi->close();
                                     <td><?= date('d-m-Y', strtotime($row['tanggal_test'])) ?></td>
                                     <td><?= htmlspecialchars($row['no_rkm_medis']) ?></td>
                                     <td>
-                                        <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="<?= $is_occupational_specialist ? '1' : '0' ?>">
+                                        <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="<?= $is_occupational_specialist ? '1' : '0' ?>" data-recommendation-mode="edit">
                                             <?= htmlspecialchars($row['nm_pasien']) ?>
                                         </button>
                                     </td>
@@ -1100,7 +1170,7 @@ $koneksi->close();
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
-                    <button type="submit" name="submit_recommendation" class="btn btn-primary">
+                    <button type="submit" id="recommendationSaveButton" name="submit_recommendation" class="btn btn-primary">
                         <i class="fas fa-save mr-1"></i>Simpan Rekomendasi
                     </button>
                 </div>
@@ -1413,8 +1483,16 @@ function calculateIMT() {
             }
         });
     }
+    if ($('#examPendingTable').length) {
+        $('#examPendingTable').DataTable({
+            "language": {
+                "url": "//cdn.datatables.net/plug-ins/1.10.20/i18n/Indonesian.json"
+            }
+        });
+    }
     $('#myTab a[data-toggle="tab"]').on('shown.bs.tab', function(event) {
-        $('#napfaActiveTab').val($(event.target).attr('href') === '#selesai' ? 'selesai' : 'menunggu');
+        var target = $(event.target).attr('href');
+        $('#napfaActiveTab').val(target === '#selesai' ? 'selesai' : (target === '#pemeriksaan' ? 'pemeriksaan' : 'menunggu'));
     });
 
     // Refresh button
@@ -1453,6 +1531,7 @@ function calculateIMT() {
     $(document).on('click', '.patient-napfa-preview', function() {
         var id = $(this).data('id');
         var canRecommend = Number($(this).data('can-recommend')) === 1;
+        var recommendationMode = $(this).attr('data-recommendation-mode') === 'edit' ? 'edit' : 'create';
         var $content;
         var endpoint;
         var $modal;
@@ -1461,7 +1540,11 @@ function calculateIMT() {
             $modal = $('#recommendationModal');
             $content = $('#recommendationModalContent');
             endpoint = 'get_napfa_edit.php';
-            $modal.find('button[name="submit_recommendation"]').prop('disabled', true);
+            $modal.find('#recommendationSaveButton')
+                .prop('disabled', true)
+                .html(recommendationMode === 'edit'
+                    ? '<i class="fas fa-save mr-1"></i>Simpan Perubahan'
+                    : '<i class="fas fa-save mr-1"></i>Simpan Rekomendasi');
             $content.html('<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i><p class="mt-2">Memuat pratinjau hasil...</p></div>');
         } else {
             $modal = $('#detailModal');

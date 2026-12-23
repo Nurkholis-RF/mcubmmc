@@ -99,7 +99,10 @@ $format_test_value = function ($test, $key, $unit) use ($data, $summary, $escape
 };
 ?>
 <div class="modal-header bg-primary text-white">
-    <h5 class="modal-title"><i class="fas fa-clipboard-check mr-2"></i>Pratinjau Hasil NAPFA dan Rekomendasi</h5>
+    <h5 class="modal-title">
+        <i class="fas <?= $previous_recommendation !== '' ? 'fa-edit' : 'fa-clipboard-check' ?> mr-2"></i>
+        <?= $previous_recommendation !== '' ? 'Edit Rekomendasi NAPFA' : 'Pratinjau Hasil NAPFA dan Rekomendasi' ?>
+    </h5>
     <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
         <span aria-hidden="true">&times;</span>
     </button>
