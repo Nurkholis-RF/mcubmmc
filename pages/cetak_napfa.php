@@ -49,7 +49,8 @@ try {
             rm.jenis_pembiayaan,
             pr.nama_perusahaan as perusahaan,
             rm.kode_perusahaan,
-            d.nama as nama_dokter, 
+            d.nama as nama_dokter,
+            d.jabatan as jabatan_dokter,
             d.sip as sip_dokter
         FROM napfa_results n 
         JOIN pasien p ON n.no_rkm_medis = p.no_rkm_medis
@@ -76,6 +77,7 @@ try {
     
     // Doctor information
     $nama_dokter = !empty($data['nama_dokter']) ? $data['nama_dokter'] : "N/A";
+    $jabatan_dokter = !empty($data['jabatan_dokter']) ? $data['jabatan_dokter'] : "N/A";
     $sip_dokter = !empty($data['sip_dokter']) ? $data['sip_dokter'] : "N/A";
     $napfa_report = napfaBuildReportResults($data);
     $napfa_scores = $napfa_report['scores'];
@@ -223,15 +225,15 @@ try {
             page-break-inside: avoid;
         }
         .recommendation-column {
-            flex: 0 0 50%;
+            flex: 0 0 55%;
             min-width: 0;
-            margin-left: 8px;
+            margin-left: 12px;
         }
         .improvement-section .test-title,
         .improvement-section .test-content {
-            width: 50%;
+            width: 55%;
             box-sizing: border-box;
-            margin-left: 8px;
+            margin-left: 12px;
         }
         .recommendation-text {
             min-width: 0;
@@ -248,11 +250,19 @@ try {
             text-align: center;
         }
         .ttd-name {
+            display: table;
             font-weight: bold;
-            margin-bottom: 5px;
+            margin: 0 auto 4px;
+            padding-bottom: 2px;
+            border-bottom: 1px solid #000;
             text-align: center;
             white-space: nowrap;
             font-size: 9pt;
+        }
+        .ttd-jabatan {
+            font-size: 8pt;
+            text-align: center;
+            margin-bottom: 2px;
         }
         .ttd-sip {
             font-size: 8pt;
@@ -506,6 +516,7 @@ try {
                             </div>
                         <?php endif; ?>
                         <div class="ttd-name"><?= htmlspecialchars($nama_dokter) ?></div>
+                        <div class="ttd-jabatan">Jabatan: <?= htmlspecialchars($jabatan_dokter) ?></div>
                         <div class="ttd-sip">SIP: <?= htmlspecialchars($sip_dokter) ?></div>
                     </div>
                 </div>
