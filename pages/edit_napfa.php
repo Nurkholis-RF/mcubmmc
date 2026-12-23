@@ -241,10 +241,6 @@ try {
                             </tr>
                         </tfoot>
                     </table>
-                    <div class="form-group mt-3">
-                        <label for="rekomendasi_edit">Rekomendasi Dokter</label>
-                        <textarea name="rekomendasi" id="rekomendasi_edit" class="form-control" rows="4" placeholder="Tuliskan rekomendasi pemeriksaan atau tindak lanjut"><?= htmlspecialchars($data['rekomendasi'] ?? '') ?></textarea>
-                    </div>
                 </div>
             </div>
         </div>

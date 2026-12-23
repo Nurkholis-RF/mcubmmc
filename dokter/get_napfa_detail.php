@@ -45,6 +45,7 @@ try {
     $napfa_report = napfaBuildReportResults($data);
     $napfa_scores = $napfa_report['scores'];
     $napfa_labels = $napfa_report['labels'];
+    $age_at_test = napfaAgeAtDate($data['tgl_lahir'], $data['tanggal_test'], $data['umur']);
 } catch (Exception $e) {
     echo '<div class="alert alert-danger">Error: ' . $e->getMessage() . '</div>';
     exit;
@@ -68,7 +69,7 @@ try {
                 <div class="col-md-8"><?= htmlspecialchars($data['no_rkm_medis']) ?></div>
             </div>
             <div class="row mb-3">
-                <div class="col-md-4 font-weight-bold">Nama Pasien:</div>
+                <div class="col-md-4 font-weight-bold">Nama Lengkap:</div>
                 <div class="col-md-8"><?= htmlspecialchars($data['nm_pasien']) ?></div>
             </div>
             <div class="row mb-3">
@@ -78,6 +79,10 @@ try {
             <div class="row mb-3">
                 <div class="col-md-4 font-weight-bold">Jenis Kelamin:</div>
                 <div class="col-md-8"><?= htmlspecialchars($data['jk']) ?></div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-4 font-weight-bold">Usia Saat Tes:</div>
+                <div class="col-md-8"><?= (int)$age_at_test ?> tahun</div>
             </div>
             <div class="row mb-3">
                 <div class="col-md-4 font-weight-bold">Perusahaan:</div>

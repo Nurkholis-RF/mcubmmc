@@ -106,7 +106,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
     
     try {
         $submission = napfaBuildSubmission($koneksi, $_POST);
-        $rekomendasi = $koneksi->real_escape_string($submission['rekomendasi']);
         $sit_up = $submission['sit_up'];
         $sit_up_score = $submission['sit_up_score'];
         $sit_up_keterangan = $submission['sit_up_keterangan'];
@@ -156,7 +155,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
                 run_walk_keterangan = '$run_walk_keterangan',
                 total_score = $total_score,
                 kategori = '$kategori',
-                rekomendasi = '$rekomendasi',
                 updated_at = CURRENT_TIMESTAMP
                 WHERE id = $edit_id";
         
@@ -209,7 +207,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
     
     try {
         $submission = napfaBuildSubmission($koneksi, $_POST);
-        $rekomendasi = $koneksi->real_escape_string($submission['rekomendasi']);
         $sit_up = $submission['sit_up'];
         $sit_up_score = $submission['sit_up_score'];
         $sit_up_keterangan = $submission['sit_up_keterangan'];
@@ -242,7 +239,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
              broad_jump, broad_jump_score, broad_jump_keterangan,
              shuttle_run, shuttle_run_score, shuttle_run_keterangan,
              run_walk_time, run_walk_score, run_walk_keterangan,
-             total_score, kategori, rekomendasi)
+             total_score, kategori)
             VALUES (
                 '$no_rkm_medis',
                 $registrasi_mcu_id,
@@ -271,8 +268,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
                 $run_walk_score,
                 '$run_walk_keterangan',
                 $total_score,
-                '$kategori',
-                '$rekomendasi'
+                '$kategori'
             )";
         
         if ($koneksi->query($sql)) {
@@ -310,6 +306,7 @@ if (isset($_SESSION['error'])) {
 
 // Get all NAPFA results for display
 $hasil_napfa = [];
+$hasil_napfa_menunggu = [];
 try {
     $result = $koneksi->query("SELECT n.*, p.nm_pasien, p.umur, p.tgl_lahir, p.jk,
                               IFNULL(pr.nama_perusahaan, 'Mandiri') as perusahaan
@@ -326,6 +323,9 @@ try {
             $napfaRow['display_category'] = $napfaSummary['category'];
         }
         unset($napfaRow);
+        $hasil_napfa_menunggu = array_values(array_filter($hasil_napfa, function ($row) {
+            return trim((string)($row['rekomendasi'] ?? '')) === '';
+        }));
     }
 } catch (Exception $e) {
     $notif .= '<div class="alert alert-danger">Error fetching results: ' . $e->getMessage() . '</div>';
@@ -467,7 +467,12 @@ include 'sidebar.php';
             <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
                 <li class="nav-item">
                     <a class="nav-link active" id="input-tab" data-toggle="tab" href="#input" role="tab">
-                        <i class="fas fa-edit mr-2"></i>Form Input
+                        <i class="fas fa-edit mr-2"></i>Input Hasil
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="menunggu-tab" data-toggle="tab" href="#menunggu" role="tab">
+                        <i class="fas fa-clipboard-check mr-2"></i>Menunggu Rekomendasi
                     </a>
                 </li>
                 <li class="nav-item">
@@ -824,11 +829,6 @@ include 'sidebar.php';
                                         </tbody>
                                     </table>
                                 </div>
-                                <div class="form-group mt-3">
-                                    <label for="rekomendasi_baru">Rekomendasi Dokter</label>
-                                    <textarea name="rekomendasi" id="rekomendasi_baru" class="form-control" rows="4" placeholder="Tuliskan rekomendasi pemeriksaan atau tindak lanjut"></textarea>
-                                </div>
-
                                 <div class="d-flex justify-content-between mt-4">
                                     <button type="submit" name="submit_hasil" class="btn btn-success">
                                         <i class="fas fa-save mr-2"></i>Simpan
@@ -841,6 +841,59 @@ include 'sidebar.php';
                         </div>
                         <?php endif; ?>
                     </form>
+                </div>
+
+                <div class="tab-pane fade" id="menunggu" role="tabpanel">
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header bg-light">
+                            <h6 class="m-0 font-weight-bold">
+                                <i class="fas fa-clipboard-check mr-2"></i>Hasil NAPFA Menunggu Rekomendasi Dokter Spesialis Okupasi
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <?php if (empty($hasil_napfa_menunggu)): ?>
+                                <div class="alert alert-success mb-0">Tidak ada hasil NAPFA yang menunggu rekomendasi.</div>
+                            <?php else: ?>
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-hover" id="pendingRecommendationTable">
+                                        <thead class="thead-light">
+                                            <tr>
+                                                <th>No</th>
+                                                <th>Tanggal Tes</th>
+                                                <th>No. RM</th>
+                                                <th>Nama Pasien</th>
+                                                <th>Perusahaan</th>
+                                                <th>Total Score</th>
+                                                <th>Kategori</th>
+                                                <th>Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($hasil_napfa_menunggu as $i => $row): ?>
+                                                <tr>
+                                                    <td><?= $i + 1 ?></td>
+                                                    <td><?= !empty($row['tanggal_test']) ? date('d-m-Y', strtotime($row['tanggal_test'])) : 'N/A' ?></td>
+                                                    <td><?= htmlspecialchars($row['no_rkm_medis']) ?></td>
+                                                    <td><?= htmlspecialchars($row['nm_pasien']) ?></td>
+                                                    <td><?= htmlspecialchars($row['perusahaan'] ?? '-') ?></td>
+                                                    <td class="text-center"><?= htmlspecialchars((string)$row['display_total_score']) ?></td>
+                                                    <td><?= htmlspecialchars($row['display_category']) ?></td>
+                                                    <td class="text-center">
+                                                        <button type="button" class="btn btn-sm btn-info btn-detail" data-id="<?= (int)$row['id'] ?>" title="Detail">
+                                                            <i class="fas fa-eye"></i>
+                                                        </button>
+                                                        <a href="cetak_napfa.php?registrasi_mcu_id=<?= (int)$row['registrasi_mcu_id'] ?>" class="btn btn-sm btn-success" target="_blank" title="Cetak">
+                                                            <i class="fas fa-print"></i>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Results Tab -->

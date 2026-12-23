@@ -78,10 +78,67 @@ try {
     error_log("Error mengambil data dokter lengkap: " . $e->getMessage());
 }
 
-include 'header_dokter.php';
-include 'sidebar_dokter.php';
-include 'navbar_dokter.php';
-include '../conf/koneksi.php';
+$jabatan_dokter = strtolower(trim((string)($dokter_data['jabatan'] ?? '')));
+$is_occupational_specialist = strpos($jabatan_dokter, 'spesialis') !== false
+    && strpos($jabatan_dokter, 'okupasi') !== false;
+
+if (isset($_GET['delete_id'])) {
+    http_response_code(403);
+    exit('Penghapusan hasil NAPFA hanya dapat dilakukan oleh petugas.');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_recommendation'])) {
+    if (!$is_occupational_specialist) {
+        http_response_code(403);
+        exit('Hanya dokter spesialis okupasi yang dapat mengisi rekomendasi NAPFA.');
+    }
+
+    $recommendation_id = filter_var($_POST['recommendation_id'] ?? null, FILTER_VALIDATE_INT);
+    $recommendation = trim((string)($_POST['rekomendasi'] ?? ''));
+    if (!$recommendation_id || $recommendation === '') {
+        $_SESSION['error_message'] = 'Pilih hasil NAPFA yang valid dan isi rekomendasi.';
+    } else {
+        try {
+            $record_stmt = $koneksi->prepare("SELECT id FROM napfa_results WHERE id = ? LIMIT 1");
+            if (!$record_stmt) {
+                throw new Exception('Gagal menyiapkan pemeriksaan hasil NAPFA.');
+            }
+            $record_stmt->bind_param('i', $recommendation_id);
+            if (!$record_stmt->execute()) {
+                throw new Exception('Gagal memeriksa hasil NAPFA.');
+            }
+            $record_exists = $record_stmt->get_result()->num_rows > 0;
+            $record_stmt->close();
+
+            if (!$record_exists) {
+                $_SESSION['error_message'] = 'Hasil NAPFA tidak ditemukan.';
+            } else {
+                $update_stmt = $koneksi->prepare("UPDATE napfa_results SET rekomendasi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+                if (!$update_stmt) {
+                    throw new Exception('Gagal menyiapkan penyimpanan rekomendasi.');
+                }
+                $update_stmt->bind_param('si', $recommendation, $recommendation_id);
+                if (!$update_stmt->execute()) {
+                    throw new Exception('Gagal menyimpan rekomendasi NAPFA.');
+                }
+                $update_stmt->close();
+                $_SESSION['success_message'] = 'Rekomendasi NAPFA berhasil disimpan.';
+                $_SESSION['show_results_tab'] = true;
+            }
+        } catch (Exception $e) {
+            error_log('NAPFA recommendation update failed: ' . $e->getMessage());
+            $_SESSION['error_message'] = 'Rekomendasi NAPFA gagal disimpan. Silakan coba kembali.';
+        }
+    }
+
+    header('Location: napfa.php');
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['submit_hasil']) || isset($_POST['submit_edit']))) {
+    http_response_code(403);
+    exit('Input dan perubahan hasil NAPFA hanya dapat dilakukan oleh petugas.');
+}
 
 // Handle delete action
 if (isset($_GET['delete_id'])) {
@@ -139,7 +196,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
     
     try {
         $submission = napfaBuildSubmission($koneksi, $_POST);
-        $rekomendasi = $koneksi->real_escape_string($submission['rekomendasi']);
+        $recommendation_update = $is_occupational_specialist && array_key_exists('rekomendasi', $_POST)
+            ? ", rekomendasi = '" . $koneksi->real_escape_string($submission['rekomendasi']) . "'"
+            : '';
         $sit_up = $submission['sit_up'];
         $sit_up_score = $submission['sit_up_score'];
         $sit_up_keterangan = $submission['sit_up_keterangan'];
@@ -188,8 +247,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
                 run_walk_score = $run_walk_score,
                 run_walk_keterangan = '$run_walk_keterangan',
                 total_score = $total_score,
-                kategori = '$kategori',
-                rekomendasi = '$rekomendasi',
+                kategori = '$kategori'$recommendation_update,
                 updated_at = CURRENT_TIMESTAMP
                 WHERE id = $edit_id";
         
@@ -243,7 +301,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
     
     try {
         $submission = napfaBuildSubmission($koneksi, $_POST);
-        $rekomendasi = $koneksi->real_escape_string($submission['rekomendasi']);
+        $rekomendasi = $is_occupational_specialist
+            ? $koneksi->real_escape_string($submission['rekomendasi'])
+            : '';
         $sit_up = $submission['sit_up'];
         $sit_up_score = $submission['sit_up_score'];
         $sit_up_keterangan = $submission['sit_up_keterangan'];
@@ -407,23 +467,24 @@ try {
     // Handle error silently
 }
 
-// Parameter filter
- $tanggal_mulai = $_GET['tanggal_mulai'] ?? date('Y-m-d', strtotime('-1 week'));
- $tanggal_selesai = $_GET['tanggal_selesai'] ?? date('Y-m-d');
- $perusahaan_filter = $_GET['perusahaan'] ?? '';
- $nama_filter = $_GET['nama'] ?? '';
+ $hasil_napfa_menunggu = array_values(array_filter($hasil_napfa, function ($row) {
+    return trim((string)($row['rekomendasi'] ?? '')) === '';
+}));
 
-// Tutup koneksi
- $koneksi->close();
+include 'header_dokter.php';
+include 'sidebar_dokter.php';
+include 'navbar_dokter.php';
+$koneksi->close();
 ?>
 
 <!-- Begin Page Content -->
 <div class="container-fluid">
     <!-- Page Heading -->
-    <h1 class="h3 mb-4 text-gray-800"><i class="fas fa-running mr-2"></i>Input Hasil Tes NAPFA</h1>
+    <h1 class="h3 mb-4 text-gray-800"><i class="fas fa-running mr-2"></i>Verifikasi Hasil NAPFA</h1>
     
     <?= $notif ?>
 
+    <?php if (false): ?>
     <div class="card shadow mb-4 main-filter-card">
         <div class="card-body">
             <form id="mainFilterForm" method="GET" class="form-inline">
@@ -448,11 +509,12 @@ try {
             </form>
         </div>
     </div>
+    <?php endif; ?>
 
     <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
         <li class="nav-item">
-            <a class="nav-link <?= !isset($_SESSION['show_results_tab']) ? 'active' : '' ?>" id="input-tab" data-toggle="tab" href="#input" role="tab">
-                <i class="fas fa-edit mr-1"></i> Form Input
+            <a class="nav-link <?= !isset($_SESSION['show_results_tab']) ? 'active' : '' ?>" id="menunggu-tab" data-toggle="tab" href="#menunggu" role="tab">
+                <i class="fas fa-clipboard-check mr-1"></i> Menunggu Rekomendasi
             </a>
         </li>
         <li class="nav-item">
@@ -463,6 +525,7 @@ try {
     </ul>
 
     <div class="tab-content" id="myTabContent">
+        <?php if (false): ?>
         <div class="tab-pane fade <?= !isset($_SESSION['show_results_tab']) ? 'show active' : '' ?>" id="input" role="tabpanel">
             <form method="post" id="napfaForm" class="napfa-form-context">
                 <div class="card shadow mb-4">
@@ -582,7 +645,7 @@ try {
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table table-bordered test-table">
+                            <table class="table table-bordered">
                                 <thead class="thead-light">
                                     <tr>
                                         <th>No</th>
@@ -598,15 +661,15 @@ try {
                                         <td>1</td>
                                         <td>Sit-up</td>
                                         <td>
-                                            <input type="number" name="sit_up" class="form-control result-input napfa-test" min="0" required oninput="calculateSitUpScore(this)">
+                                            <input type="number" name="sit_up" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculateSitUpScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[sit_up]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[sit_up]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
                                         <td>
-                                            <input type="number" name="sit_up_score" class="form-control score-input" value="0" min="0" max="5" readonly>
+                                            <input type="number" name="sit_up_score" class="form-control form-control-sm score-input" value="0" min="0" max="5" readonly>
                                         </td>
                                         <td>
-                                            <input type="text" name="sit_up_keterangan" class="form-control" placeholder="Keterangan" readonly>
+                                            <input type="text" name="sit_up_keterangan" class="form-control form-control-sm" placeholder="Keterangan" readonly>
                                         </td>
                                     </tr>
                                     
@@ -615,15 +678,15 @@ try {
                                         <td>2</td>
                                         <td>Sit & Reach</td>
                                         <td>
-                                            <input type="number" step="0.1" name="sit_reach" class="form-control result-input napfa-test" min="0" required oninput="calculateSitReachScore(this)">
+                                            <input type="number" step="0.1" name="sit_reach" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculateSitReachScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[sit_reach]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[sit_reach]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
                                         <td>
-                                            <input type="number" name="sit_reach_score" class="form-control score-input" value="0" min="0" max="5" readonly>
+                                            <input type="number" name="sit_reach_score" class="form-control form-control-sm score-input" value="0" min="0" max="5" readonly>
                                         </td>
                                         <td>
-                                            <input type="text" name="sit_reach_keterangan" class="form-control" placeholder="Keterangan" readonly>
+                                            <input type="text" name="sit_reach_keterangan" class="form-control form-control-sm" placeholder="Keterangan" readonly>
                                         </td>
                                     </tr>
                                     
@@ -632,15 +695,15 @@ try {
                                         <td>3</td>
                                         <td>Push Up</td>
                                         <td>
-                                            <input type="number" name="push_up" class="form-control result-input napfa-test" min="0" required oninput="calculatePushUpScore(this)">
+                                            <input type="number" name="push_up" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculatePushUpScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[push_up]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[push_up]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
                                         <td>
-                                            <input type="number" name="push_up_score" class="form-control score-input" value="0" min="0" max="5" readonly>
+                                            <input type="number" name="push_up_score" class="form-control form-control-sm score-input" value="0" min="0" max="5" readonly>
                                         </td>
                                         <td>
-                                            <input type="text" name="push_up_keterangan" class="form-control" placeholder="Keterangan" readonly>
+                                            <input type="text" name="push_up_keterangan" class="form-control form-control-sm" placeholder="Keterangan" readonly>
                                         </td>
                                     </tr>
                                     
@@ -649,15 +712,15 @@ try {
                                         <td>4</td>
                                         <td>Standing Broad Jump</td>
                                         <td>
-                                            <input type="number" step="0.1" name="broad_jump" class="form-control result-input napfa-test" min="0" required oninput="calculateBroadJumpScore(this)">
+                                            <input type="number" step="0.1" name="broad_jump" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculateBroadJumpScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[broad_jump]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[broad_jump]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
                                         <td>
-                                            <input type="number" name="broad_jump_score" class="form-control score-input" value="0" min="0" max="5" readonly>
+                                            <input type="number" name="broad_jump_score" class="form-control form-control-sm score-input" value="0" min="0" max="5" readonly>
                                         </td>
                                         <td>
-                                            <input type="text" name="broad_jump_keterangan" class="form-control" placeholder="Keterangan" readonly>
+                                            <input type="text" name="broad_jump_keterangan" class="form-control form-control-sm" placeholder="Keterangan" readonly>
                                         </td>
                                     </tr>
                                     
@@ -666,15 +729,15 @@ try {
                                         <td>5</td>
                                         <td>4x10m Shuttle Run</td>
                                         <td>
-                                            <input type="number" step="0.1" name="shuttle_run" class="form-control result-input napfa-test" min="0" placeholder="Detik, contoh 12.2" required oninput="calculateShuttleRunScore(this)">
+                                            <input type="number" step="0.1" name="shuttle_run" class="form-control form-control-sm result-input napfa-test" min="0" placeholder="Detik, contoh 12.2" required oninput="calculateShuttleRunScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[shuttle_run]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[shuttle_run]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
                                         <td>
-                                            <input type="number" name="shuttle_run_score" class="form-control score-input" value="0" min="0" max="5" readonly>
+                                            <input type="number" name="shuttle_run_score" class="form-control form-control-sm score-input" value="0" min="0" max="5" readonly>
                                         </td>
                                         <td>
-                                            <input type="text" name="shuttle_run_keterangan" class="form-control" placeholder="Keterangan" readonly>
+                                            <input type="text" name="shuttle_run_keterangan" class="form-control form-control-sm" placeholder="Keterangan" readonly>
                                         </td>
                                     </tr>
                                     
@@ -683,28 +746,28 @@ try {
                                         <td>6</td>
                                         <td>Rockport 1.609 km</td>
                                         <td>
-                                            <input type="text" name="run_walk_time" class="form-control result-input napfa-test" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49" required oninput="calculateRunWalkScore(this)">
+                                            <input type="text" name="run_walk_time" class="form-control form-control-sm result-input napfa-test" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49" required oninput="calculateRunWalkScore(this)">
                                             <label class="small"><input type="checkbox" name="not_assessed[rockport]" class="napfa-not-assessed"> Tidak dinilai (mis. berhenti berjalan)</label>
                                             <input type="text" name="not_assessed_reason[rockport]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
                                         <td>
-                                            <input type="number" name="run_walk_score" class="form-control score-input" value="0" min="0" max="5" readonly>
+                                            <input type="number" name="run_walk_score" class="form-control form-control-sm score-input" value="0" min="0" max="5" readonly>
                                         </td>
                                         <td>
-                                            <input type="text" name="run_walk_keterangan" class="form-control" placeholder="Keterangan" readonly>
+                                            <input type="text" name="run_walk_keterangan" class="form-control form-control-sm" placeholder="Keterangan" readonly>
                                         </td>
                                     </tr>
                                     
                                     <!-- Total Score -->
-                                    <tr class="total-score">
-                                        <td colspan="2" class="text-right"><strong>Total Score</strong></td>
+                                    <tr class="table-secondary">
+                                        <td colspan="2" class="text-right"><strong>Total Score &amp; Kategori</strong></td>
                                         <td colspan="3">
-                                            <div class="form-row">
+                                            <div class="row">
                                                 <div class="col-md-3">
-                                                    <input type="number" id="total_score" class="form-control" readonly>
+                                                    <input type="number" id="total_score" class="form-control form-control-sm" readonly>
                                                 </div>
                                                 <div class="col-md-9">
-                                                    <input type="text" id="kategori" class="form-control" readonly placeholder="Kategori">
+                                                    <input type="text" id="kategori" class="form-control form-control-sm" readonly placeholder="Kategori">
                                                 </div>
                                             </div>
                                         </td>
@@ -712,10 +775,12 @@ try {
                                 </tbody>
                             </table>
                         </div>
-                        <div class="form-group mt-3">
-                            <label for="rekomendasi_baru">Rekomendasi Dokter</label>
-                            <textarea name="rekomendasi" id="rekomendasi_baru" class="form-control" rows="4" placeholder="Tuliskan rekomendasi pemeriksaan atau tindak lanjut"></textarea>
-                        </div>
+                        <?php if ($is_occupational_specialist): ?>
+                            <div class="form-group mt-3">
+                                <label for="rekomendasi_baru">Rekomendasi Dokter Spesialis Okupasi</label>
+                                <textarea name="rekomendasi" id="rekomendasi_baru" class="form-control" rows="4" placeholder="Tuliskan rekomendasi pemeriksaan atau tindak lanjut"></textarea>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="d-flex justify-content-between mt-4">
                             <button type="submit" name="submit_hasil" class="btn btn-primary">
@@ -730,15 +795,69 @@ try {
                 <?php endif; ?>
             </form>
         </div>
+        <?php endif; ?>
+
+        <div class="tab-pane fade <?= !isset($_SESSION['show_results_tab']) ? 'show active' : '' ?>" id="menunggu" role="tabpanel">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Hasil NAPFA Menunggu Rekomendasi</h6>
+                </div>
+                <div class="card-body">
+                    <?php if (empty($hasil_napfa_menunggu)): ?>
+                        <div class="alert alert-success mb-0">Tidak ada hasil NAPFA yang menunggu rekomendasi.</div>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="table table-bordered" id="pendingTable">
+                                <thead>
+                                    <tr>
+                                        <th>No</th>
+                                        <th>Tgl. Tes</th>
+                                        <th>No. RM</th>
+                                        <th>Nama Pasien</th>
+                                        <th>Perusahaan</th>
+                                        <th>Total Score</th>
+                                        <th>Kategori</th>
+                                        <th>Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($hasil_napfa_menunggu as $i => $row): ?>
+                                        <tr>
+                                            <td><?= $i + 1 ?></td>
+                                            <td><?= !empty($row['tanggal_test']) ? date('d-m-Y', strtotime($row['tanggal_test'])) : 'N/A' ?></td>
+                                            <td><?= htmlspecialchars($row['no_rkm_medis']) ?></td>
+                                            <td><?= htmlspecialchars($row['nm_pasien']) ?></td>
+                                            <td><?= htmlspecialchars($row['perusahaan'] ?? '-') ?></td>
+                                            <td><?= htmlspecialchars((string)$row['display_total_score']) ?></td>
+                                            <td><?= htmlspecialchars($row['display_category']) ?></td>
+                                            <td class="text-center">
+                                                <button type="button" class="btn btn-sm btn-info btn-detail" data-id="<?= (int)$row['id'] ?>" title="Lihat profil dan hasil tes">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                                <?php if ($is_occupational_specialist): ?>
+                                                    <button type="button" class="btn btn-sm btn-warning btn-recommendation" data-id="<?= (int)$row['id'] ?>" title="Lihat profil pasien dan tulis rekomendasi">
+                                                        <i class="fas fa-edit"></i>
+                                                    </button>
+                                                <?php endif; ?>
+                                                <a href="cetak_napfa.php?registrasi_mcu_id=<?= (int)$row['registrasi_mcu_id'] ?>" class="btn btn-sm btn-success" target="_blank" title="Cetak">
+                                                    <i class="fas fa-print"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
 
         <div class="tab-pane fade <?= isset($_SESSION['show_results_tab']) ? 'show active' : '' ?>" id="hasil" role="tabpanel">
             <div class="card shadow mb-4">
                 <div class="card-header py-3 d-flex justify-content-between align-items-center">
                     <h6 class="m-0 font-weight-bold text-primary">Data Hasil NAPFA</h6>
                     <div>
-                        <a href="napfa.php" class="btn btn-sm btn-primary">
-                            <i class="fas fa-plus mr-1"></i> Input Baru
-                        </a>
                         <button id="refreshBtn" class="btn btn-sm btn-success">
                             <i class="fas fa-sync-alt mr-1"></i> Refresh
                         </button>
@@ -756,6 +875,9 @@ try {
                                     <th>Perusahaan</th>
                                     <th>Total Score</th>
                                     <th>Kategori</th>
+                                    <?php if ($is_occupational_specialist): ?>
+                                        <th>Status Rekomendasi</th>
+                                    <?php endif; ?>
                                     <th>Aksi</th>
                                 </tr>
                             </thead>
@@ -778,20 +900,28 @@ try {
                                             <?= htmlspecialchars($row['display_category']) ?>
                                         </span>
                                     </td>
+                                    <?php if ($is_occupational_specialist): ?>
+                                        <td>
+                                            <?php if (trim((string)($row['rekomendasi'] ?? '')) === ''): ?>
+                                                <span class="badge badge-warning">Menunggu rekomendasi</span>
+                                            <?php else: ?>
+                                                <span class="badge badge-success">Sudah direkomendasikan</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endif; ?>
                                     <td class="text-center action-buttons">
                                         <button class="btn btn-sm btn-info btn-detail" data-id="<?= $row['id'] ?>">
                                             <i class="fas fa-eye"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-warning btn-edit" data-id="<?= $row['id'] ?>">
-                                            <i class="fas fa-edit"></i>
-                                        </button>
+                                        <?php if ($is_occupational_specialist): ?>
+                                            <button class="btn btn-sm btn-warning btn-recommendation" data-id="<?= (int)$row['id'] ?>" title="Lihat profil pasien dan tulis rekomendasi">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                        <?php endif; ?>
                                         <a href="cetak_napfa.php?registrasi_mcu_id=<?= $row['registrasi_mcu_id'] ?>" 
                                            class="btn btn-sm btn-success" target="_blank">
                                             <i class="fas fa-print"></i>
                                         </a>
-                                        <button class="btn btn-sm btn-danger btn-delete" data-id="<?= $row['id'] ?>" data-nama="<?= htmlspecialchars($row['nm_pasien']) ?>">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -825,75 +955,56 @@ try {
     </div>
 </div>
 
-<!-- Edit Modal -->
-<div class="modal fade" id="editModal" tabindex="-1" role="dialog" aria-hidden="true">
+<?php if ($is_occupational_specialist): ?>
+<div class="modal fade" id="recommendationModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Edit Hasil NAPFA</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form method="post" id="editForm">
-                <div class="modal-body napfa-form-context" id="editModalContent">
-                    <!-- Content will be loaded via AJAX -->
+            <form method="post" id="recommendationForm">
+                <div id="recommendationModalContent">
+                    <div class="text-center py-4">
+                        <i class="fas fa-spinner fa-spin fa-2x"></i>
+                        <p class="mt-2">Memuat data...</p>
+                    </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-                    <button type="submit" name="submit_edit" class="btn btn-primary">Simpan Perubahan</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
+                    <button type="submit" name="submit_recommendation" class="btn btn-primary">
+                        <i class="fas fa-save mr-1"></i>Simpan Rekomendasi
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<!-- Delete Confirmation Modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Konfirmasi Hapus</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Apakah Anda yakin ingin menghapus hasil NAPFA untuk pasien <span id="deletePatientName" class="font-weight-bold"></span>?</p>
-                <p class="text-danger">Tindakan ini tidak dapat dibatalkan!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-                <a id="deleteConfirmBtn" href="#" class="btn btn-danger">Hapus</a>
-            </div>
-        </div>
-    </div>
-</div>
+<?php endif; ?>
 
 <?php require_once 'footer_dokter.php'; ?>
 
 <style>
     .table-responsive { overflow-x: auto; }
     .company-column { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .test-table th { background-color: #f8f9fa; }
-    .score-input { max-width: 80px; }
-    .result-input { max-width: 100px; }
     .total-score { font-weight: bold; background-color: #e9ecef; }
     .action-buttons .btn { margin-right: 5px; }
     .action-buttons .btn:last-child { margin-right: 0; }
-    .patient-selection {
-        cursor: pointer;
+    #recommendationModal .modal-body {
+        max-height: calc(100vh - 190px);
+        overflow-y: auto;
     }
-    .patient-selection:hover {
-        background-color: #f8f9fa;
+    #recommendationModal .recommendation-profile,
+    #recommendationModal .recommendation-editor {
+        position: sticky;
+        top: 0.5rem;
     }
-    .main-filter-card {
-        background-color: #f8f9fa;
-        border-left: 4px solid #4e73df;
-        margin-bottom: 25px;
+    #napfa_rekomendasi {
+        min-height: 240px;
+        resize: vertical;
+        line-height: 1.5;
     }
-    .main-filter-card .card-body {
-        padding: 1.25rem;
+    @media (max-width: 991.98px) {
+        #recommendationModal .recommendation-profile,
+        #recommendationModal .recommendation-editor {
+            position: static;
+        }
     }
 </style>
 
@@ -1153,6 +1264,13 @@ function calculateIMT() {
             "url": "//cdn.datatables.net/plug-ins/1.10.20/i18n/Indonesian.json"
         }
     });
+    if ($('#pendingTable').length) {
+        $('#pendingTable').DataTable({
+            "language": {
+                "url": "//cdn.datatables.net/plug-ins/1.10.20/i18n/Indonesian.json"
+            }
+        });
+    }
 
     // Refresh button
     $('#refreshBtn').click(function() {
@@ -1207,42 +1325,24 @@ function calculateIMT() {
         });
     });
 
-    // Edit button handler
-    $(document).on('click', '.btn-edit', function() {
+    // Recommendation editor is available only to occupational medicine specialists.
+    $(document).on('click', '.btn-recommendation', function() {
         var id = $(this).data('id');
-        $('#editModal').modal('show');
+        $('#recommendationModal').modal('show');
         
-        $('#editModalContent').html('<div class="text-center"><i class="fas fa-spinner fa-spin fa-2x"></i><p>Memuat data...</p></div>');
+        $('#recommendationModalContent').html('<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i><p class="mt-2">Memuat data...</p></div>');
         
-        // Load edit form data
         $.ajax({
             url: 'get_napfa_edit.php',
             type: 'GET',
             data: { id: id },
             success: function(response) {
-                $('#editModalContent').html(response);
-                $('#editModalContent .napfa-test').first().trigger('input');
-                
-                // Reinitialize IMT calculation for edit form
-                $('#editModalContent #tinggi_badan, #editModalContent #berat_badan').on('input', function() {
-                    calculateIMTForEdit();
-                });
-                calculateIMTForEdit();
+                $('#recommendationModalContent').html(response);
             },
             error: function() {
-                $('#editModalContent').html('<div class="alert alert-danger">Gagal memuat data untuk diedit</div>');
+                $('#recommendationModalContent').html('<div class="alert alert-danger mb-0">Gagal memuat hasil NAPFA untuk diverifikasi.</div>');
             }
         });
-    });
-
-    // Delete button handler
-    $(document).on('click', '.btn-delete', function() {
-        var id = $(this).data('id');
-        var nama = $(this).data('nama');
-        
-        $('#deletePatientName').text(nama);
-        $('#deleteConfirmBtn').attr('href', '?delete_id=' + id);
-        $('#deleteModal').modal('show');
     });
 
     // Check if we should show results tab after redirect
