@@ -413,20 +413,16 @@ function napfaBuildReportResults($data)
     ];
     $measurements = [];
     $notAssessed = [];
-    if (!napfaHasRecordedMeasurements($data)) {
-        foreach ($measurementFields as $test => $field) {
-            $notAssessed[$test] = 'Data hasil tidak tersedia';
-        }
-    }
+    $hasMeasurements = napfaHasRecordedMeasurements($data);
 
     foreach ($measurementFields as $test => $field) {
         $storedLabel = trim((string)($data[$field['label']] ?? ''));
         $storedValue = $data[$field['value']] ?? '';
         $storedScore = (int)($data[$field['score']] ?? 0);
-        if (isset($notAssessed[$test])) {
-            // An all-zero legacy record has no reliable measurements to score.
-        } elseif (preg_match('/^Tidak dinilai(?::\s*(.*))?$/i', $storedLabel, $match)) {
+        if (preg_match('/^Tidak dinilai(?::\s*(.*))?$/i', $storedLabel, $match)) {
             $notAssessed[$test] = trim($match[1] ?? '') ?: 'Alasan tidak tercatat';
+        } elseif (!$hasMeasurements) {
+            $notAssessed[$test] = 'Data hasil tidak tersedia';
         } elseif (in_array($test, ['broad_jump', 'shuttle_run'], true) &&
                   is_numeric($storedValue) && (float)$storedValue <= 0) {
             $notAssessed[$test] = 'Data hasil tidak tersedia';
