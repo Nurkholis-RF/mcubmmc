@@ -742,7 +742,15 @@ $koneksi->close();
                                             <td><?= $i + 1 ?></td>
                                             <td><?= !empty($patient['tanggal']) ? date('d-m-Y', strtotime($patient['tanggal'])) : 'N/A' ?></td>
                                             <td><?= htmlspecialchars($patient['no_rkm_medis']) ?></td>
-                                            <td><?= htmlspecialchars($patient['nm_pasien']) ?></td>
+                                            <td>
+                                                <button type="button" class="btn btn-link p-0 text-left patient-napfa-pending-exam"
+                                                        data-patient-name="<?= htmlspecialchars($patient['nm_pasien'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-medical-record="<?= htmlspecialchars($patient['no_rkm_medis'], ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-company="<?= htmlspecialchars($patient['perusahaan'] ?? '-', ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-registration-date="<?= htmlspecialchars(!empty($patient['tanggal']) ? date('d-m-Y', strtotime($patient['tanggal'])) : 'N/A', ENT_QUOTES, 'UTF-8') ?>">
+                                                    <?= htmlspecialchars($patient['nm_pasien']) ?>
+                                                </button>
+                                            </td>
                                             <td class="company-column"><?= htmlspecialchars($patient['perusahaan'] ?? '-') ?></td>
                                             <td><span class="badge badge-warning">Belum diperiksa</span></td>
                                         </tr>
@@ -1212,6 +1220,7 @@ $koneksi->close();
     .action-buttons .btn { margin-right: 5px; }
     .action-buttons .btn:last-child { margin-right: 0; }
     .patient-napfa-preview { white-space: normal; }
+    .patient-napfa-pending-exam { white-space: normal; }
     #recommendationModal .modal-body {
         max-height: calc(100vh - 190px);
         overflow-y: auto;
@@ -1550,21 +1559,35 @@ function calculateIMT() {
     // Initialize IMT calculation on page load
     calculateIMT();
 
-    var napfaPreviewRequest = null;
     var napfaPreviewRequestId = 0;
     $('#detailModal, #recommendationModal').on('hidden.bs.modal', function() {
         napfaPreviewRequestId++;
-        if (napfaPreviewRequest) {
-            napfaPreviewRequest.abort();
-            napfaPreviewRequest = null;
-        }
+    });
+
+    $(document).on('click', '.patient-napfa-pending-exam', function() {
+        napfaPreviewRequestId++;
+        var $content = $('#modalContent');
+        var $details = $('<dl class="row mb-3">');
+        [
+            ['Nama pasien', $(this).attr('data-patient-name')],
+            ['No. RM', $(this).attr('data-medical-record')],
+            ['Perusahaan', $(this).attr('data-company')],
+            ['Tanggal daftar', $(this).attr('data-registration-date')]
+        ].forEach(function(detail) {
+            $details.append($('<dt class="col-sm-4">').text(detail[0]));
+            $details.append($('<dd class="col-sm-8">').text(detail[1] || '-'));
+        });
+
+        $('#detailModal .modal-title').text('Menunggu Pemeriksaan NAPFA');
+        $content.empty()
+            .append($details)
+            .append($('<div class="alert alert-warning mb-0">')
+                .text('Hasil pemeriksaan NAPFA belum diinput oleh petugas. Rekomendasi belum dapat diberikan.'));
+        $('#detailModal').modal('show');
     });
 
     // Opening a patient preview also opens the recommendation editor for specialists.
     $(document).on('click', '.patient-napfa-preview', function() {
-        if (napfaPreviewRequest) {
-            napfaPreviewRequest.abort();
-        }
         var requestId = ++napfaPreviewRequestId;
         var id = $(this).data('id');
         var canRecommend = Number($(this).data('can-recommend')) === 1;
@@ -1587,11 +1610,12 @@ function calculateIMT() {
             $modal = $('#detailModal');
             $content = $('#modalContent');
             endpoint = 'get_napfa_detail.php';
+            $modal.find('.modal-title').text('Detail Hasil NAPFA');
             $content.html('<div class="text-center"><i class="fas fa-spinner fa-spin fa-2x"></i><p>Memuat data...</p></div>');
         }
 
         $modal.modal('show');
-        napfaPreviewRequest = $.ajax({
+        $.ajax({
             url: endpoint,
             type: 'GET',
             data: { id: id },
@@ -1638,10 +1662,6 @@ function calculateIMT() {
             $content.html(xhr.status === 409
                 ? '<div class="alert alert-warning mb-0">Hasil pemeriksaan NAPFA belum diinput oleh petugas.</div>'
                 : '<div class="alert alert-danger mb-0">Gagal memuat data hasil NAPFA.</div>');
-        }).always(function() {
-            if (requestId === napfaPreviewRequestId) {
-                napfaPreviewRequest = null;
-            }
         });
     });
 
