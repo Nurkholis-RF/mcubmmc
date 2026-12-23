@@ -68,6 +68,10 @@ try {
     if (!$data) {
         throw new Exception("Data hasil test NAPFA tidak ditemukan");
     }
+    if (trim((string)($data['rekomendasi'] ?? '')) === '') {
+        http_response_code(403);
+        exit('Hasil NAPFA belum dapat dicetak karena rekomendasi dokter spesialis okupasi belum tersedia.');
+    }
 
     $jenis_kelamin = ($data['jk'] == 'L') ? 'Laki-laki' : 'Perempuan';
     $umur = napfaAgeAtDate($data['tgl_lahir'], $data['tanggal_test'], $data['umur']) . ' tahun';

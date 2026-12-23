@@ -441,12 +441,13 @@ $filter_medical_record = isset($_GET['no_rkm_medis']) && is_string($_GET['no_rkm
     : '';
 
 $requested_tab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : '';
-$active_tab = in_array($requested_tab, ['menunggu', 'hasil'], true)
+$active_tab = in_array($requested_tab, ['menunggu', 'selesai'], true)
     ? $requested_tab
-    : (isset($_SESSION['show_results_tab']) ? 'hasil' : 'menunggu');
+    : (isset($_SESSION['show_results_tab']) ? 'selesai' : 'menunggu');
 
 $hasil_napfa = [];
 $hasil_napfa_menunggu = [];
+$hasil_napfa_selesai = [];
 try {
     $stmt = $koneksi->prepare("
         SELECT n.*, p.nm_pasien, p.umur, p.tgl_lahir, p.jk,
@@ -495,6 +496,9 @@ try {
         unset($napfaRow);
         $hasil_napfa_menunggu = array_values(array_filter($hasil_napfa, function ($row) {
             return trim((string)($row['rekomendasi'] ?? '')) === '';
+        }));
+        $hasil_napfa_selesai = array_values(array_filter($hasil_napfa, function ($row) {
+            return trim((string)($row['rekomendasi'] ?? '')) !== '';
         }));
     }
     $stmt->close();
@@ -643,8 +647,8 @@ $koneksi->close();
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link <?= $active_tab === 'hasil' ? 'active' : '' ?>" id="hasil-tab" data-toggle="tab" href="#hasil" role="tab">
-                <i class="fas fa-list mr-1"></i> Hasil
+            <a class="nav-link <?= $active_tab === 'selesai' ? 'active' : '' ?>" id="selesai-tab" data-toggle="tab" href="#selesai" role="tab">
+                <i class="fas fa-check-circle mr-1"></i> Selesai
             </a>
         </li>
     </ul>
@@ -942,7 +946,6 @@ $koneksi->close();
                                         <th>Perusahaan</th>
                                         <th>Total Score</th>
                                         <th>Kategori</th>
-                                        <th>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -959,11 +962,6 @@ $koneksi->close();
                                             <td><?= htmlspecialchars($row['perusahaan'] ?? '-') ?></td>
                                             <td><?= htmlspecialchars((string)$row['display_total_score']) ?></td>
                                             <td><?= htmlspecialchars($row['display_category']) ?></td>
-                                            <td class="text-center">
-                                                <a href="cetak_napfa.php?registrasi_mcu_id=<?= (int)$row['registrasi_mcu_id'] ?>" class="btn btn-sm btn-success" target="_blank" title="Cetak">
-                                                    <i class="fas fa-print"></i>
-                                                </a>
-                                            </td>
                                         </tr>
                                     <?php endforeach; ?>
                                 </tbody>
@@ -974,10 +972,10 @@ $koneksi->close();
             </div>
         </div>
 
-        <div class="tab-pane fade <?= $active_tab === 'hasil' ? 'show active' : '' ?>" id="hasil" role="tabpanel">
+        <div class="tab-pane fade <?= $active_tab === 'selesai' ? 'show active' : '' ?>" id="selesai" role="tabpanel">
             <div class="card shadow mb-4">
                 <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">Data Hasil NAPFA</h6>
+                    <h6 class="m-0 font-weight-bold text-primary">Hasil NAPFA Selesai</h6>
                     <div>
                         <button id="refreshBtn" class="btn btn-sm btn-success">
                             <i class="fas fa-sync-alt mr-1"></i> Refresh
@@ -1003,7 +1001,15 @@ $koneksi->close();
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($hasil_napfa as $i => $row): ?>
+                                <?php if (empty($hasil_napfa_selesai)): ?>
+                                    <tr>
+                                        <td colspan="<?= $is_occupational_specialist ? 9 : 8 ?>" class="text-center py-4">
+                                            <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                                            <p class="text-muted">Belum ada hasil NAPFA yang sudah direkomendasikan.</p>
+                                        </td>
+                                    </tr>
+                                <?php else: ?>
+                                <?php foreach ($hasil_napfa_selesai as $i => $row): ?>
                                 <tr>
                                     <td><?= $i+1 ?></td>
                                     <td><?= date('d-m-Y', strtotime($row['tanggal_test'])) ?></td>
@@ -1042,6 +1048,7 @@ $koneksi->close();
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
+                                <?php endif; ?>
                             </tbody>
                         </table>
                     </div>
@@ -1399,7 +1406,7 @@ function calculateIMT() {
         });
     }
     $('#myTab a[data-toggle="tab"]').on('shown.bs.tab', function(event) {
-        $('#napfaActiveTab').val($(event.target).attr('href') === '#hasil' ? 'hasil' : 'menunggu');
+        $('#napfaActiveTab').val($(event.target).attr('href') === '#selesai' ? 'selesai' : 'menunggu');
     });
 
     // Refresh button
