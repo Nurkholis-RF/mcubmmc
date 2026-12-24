@@ -781,7 +781,7 @@ $koneksi->close();
                                                     data-registrasi-id="<?= $p['registrasi_id'] ?>"
                                                     data-nama="<?= htmlspecialchars($p['nm_pasien']) ?>"
                                                     data-perusahaan="<?= htmlspecialchars($p['perusahaan']) ?>"
-                                                    data-age="<?= (int)$p['umur'] ?>"
+                                                    data-age="<?= (int)napfaAgeAtDate($p['tgl_lahir'], date('Y-m-d'), $p['umur']) ?>"
                                                     data-birth="<?= htmlspecialchars($p['tgl_lahir']) ?>"
                                                     data-sex="<?= htmlspecialchars($p['jk']) ?>">
                                             </td>
@@ -1327,6 +1327,7 @@ function calculateIMT() {
             $('#nama_pasien').val(namaPasien);
             $('#perusahaan').val(perusahaan);
             $('input[name="napfa_age"]').val(selectedRadio.data('age'));
+            $('input[name="napfa_birth"]').val(selectedRadio.data('birth'));
             $('input[name="napfa_sex"]').val(selectedRadio.data('sex'));
         }
     });

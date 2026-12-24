@@ -40,7 +40,13 @@
     }
 
     function updateAgeDisplay($root) {
-        var age = Number($root.find('input[name="napfa_age"]').val());
+        var $age = $root.find('input[name="napfa_age"]');
+        var birthDate = $root.find('input[name="napfa_birth"]').val();
+        var testDate = $root.find('input[name="tanggal_test"]').val();
+        var age = birthDate && testDate
+            ? ageAtDate(birthDate, testDate, $age.val())
+            : Number($age.val());
+        if (age > 0) $age.val(age);
         $root.find('#napfa_age_display').val(age > 0 ? age + ' tahun' : '');
     }
 
@@ -175,7 +181,8 @@
         $(document).on('input change', '.napfa-test, .napfa-not-assessed, .napfa-not-assessed-reason', function () {
             updateNapfaScores(this);
         });
-        $(document).on('change', 'input[name="no_rkm_medis"]:checked', function () {
+        $(document).on('change', 'input[name="no_rkm_medis"]', function () {
+            if (!this.checked) return;
             var $root = $(this).closest('.napfa-form-context');
             var birthDate = $(this).data('birth');
             $root.find('input[name="napfa_birth"]').val(birthDate);
