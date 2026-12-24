@@ -668,7 +668,7 @@ include 'sidebar.php';
                                     </div>
                                 <?php else: ?>
                                     <div class="table-responsive">
-                                        <table class="table table-bordered table-hover" id="napfaCompletedTable">
+                                        <table class="table table-bordered table-hover" id="napfaPatientSelectionTable">
                                             <thead class="thead-light">
                                                 <tr>
                                                     <th class="text-center">Pilih</th>
@@ -680,7 +680,7 @@ include 'sidebar.php';
                                             </thead>
                                             <tbody>
                                                 <?php foreach ($pasien_list as $p): ?>
-                                                <tr>
+                                                <tr class="napfa-patient-row">
                                                     <td class="text-center">
                                                         <input type="radio" name="no_rkm_medis" value="<?= htmlspecialchars($p['no_rkm_medis']) ?>" required
                                                             data-nama="<?= htmlspecialchars($p['nm_pasien']) ?>"
@@ -695,7 +695,11 @@ include 'sidebar.php';
                                                             <?= htmlspecialchars($p['no_rkm_medis']) ?>
                                                         </span>
                                                     </td>
-                                                    <td><?= htmlspecialchars($p['nm_pasien']) ?></td>
+                                                    <td>
+                                                        <button type="button" class="btn btn-link p-0 text-left napfa-patient-select">
+                                                            <?= htmlspecialchars($p['nm_pasien']) ?>
+                                                        </button>
+                                                    </td>
                                                     <td><?= htmlspecialchars($p['perusahaan'] ?? '-') ?></td>
                                                     <td><?= !empty($p['tanggal']) ? date('d-m-Y', strtotime($p['tanggal'])) : 'N/A' ?></td>
                                                 </tr>
@@ -1042,7 +1046,7 @@ include 'sidebar.php';
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table class="table table-bordered table-hover">
+                                <table class="table table-bordered table-hover" id="napfaCompletedTable">
                                     <thead class="thead-light">
                                         <tr>
                                             <th class="text-center">No</th>
@@ -1304,6 +1308,16 @@ $(document).ready(function() {
             $('input[name="napfa_sex"]').val(selectedRadio.data('sex'));
         }
     });
+    $('#napfaPatientSelectionTable').on('click', 'tbody tr', function(event) {
+        if ($(event.target).closest('input[type="radio"]').length) return;
+        var $radio = $(this).find('input[type="radio"][name="no_rkm_medis"]');
+        if ($radio.length) {
+            $radio.prop('checked', true).trigger('change');
+        }
+    }).on('change', 'input[type="radio"][name="no_rkm_medis"]', function() {
+        $('#napfaPatientSelectionTable tbody tr').removeClass('table-primary');
+        $(this).closest('tr').addClass('table-primary');
+    });
 
     // Event listeners untuk IMT calculation
     $('#tinggi_badan, #berat_badan').on('input', function() {
@@ -1387,6 +1401,9 @@ $(document).ready(function() {
 }
 .napfa-tabs .nav-item {
     flex: 0 0 auto;
+}
+#napfaPatientSelectionTable tbody tr {
+    cursor: pointer;
 }
 @media (max-width: 575.98px) {
     .napfa-filter-actions {
