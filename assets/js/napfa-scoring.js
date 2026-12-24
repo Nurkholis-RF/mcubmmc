@@ -39,6 +39,11 @@
         return age;
     }
 
+    function updateAgeDisplay($root) {
+        var age = Number($root.find('input[name="napfa_age"]').val());
+        $root.find('#napfa_age_display').val(age > 0 ? age + ' tahun' : '');
+    }
+
     function parseTime(value) {
         var match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value).trim());
         if (!match) return null;
@@ -166,14 +171,6 @@
         }
     }
 
-    window.calculateSitUpScore = updateNapfaScores;
-    window.calculateSitReachScore = updateNapfaScores;
-    window.calculatePushUpScore = updateNapfaScores;
-    window.calculateBroadJumpScore = updateNapfaScores;
-    window.calculateShuttleRunScore = updateNapfaScores;
-    window.calculateRunWalkScore = updateNapfaScores;
-    window.calculateTotalScore = updateNapfaScores;
-
     $(function () {
         $(document).on('input change', '.napfa-test, .napfa-not-assessed, .napfa-not-assessed-reason', function () {
             updateNapfaScores(this);
@@ -189,6 +186,7 @@
                 $root.find('input[name="tanggal_test"]').val(),
                 $(this).data('age')
             ));
+            updateAgeDisplay($root);
             updateNapfaScores(this);
         });
         $(document).on('change', 'input[name="tanggal_test"]', function () {
@@ -202,6 +200,7 @@
                     $selected.length ? $selected.data('age') : $root.find('input[name="napfa_age"]').val()
                 ));
             }
+            updateAgeDisplay($root);
             updateNapfaScores(this);
         });
         $(document).on('change', 'input[name="not_assessed[rockport]"]', function () {

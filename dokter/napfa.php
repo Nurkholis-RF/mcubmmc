@@ -414,47 +414,58 @@ if (isset($_SESSION['error_message'])) {
     unset($_SESSION['error_message']);
 }
 
+$periode = isset($_GET['periode']) && is_string($_GET['periode']) ? $_GET['periode'] : 'semua';
+$valid_periods = ['semua', '7hari', '30hari', 'bulan_ini', 'khusus'];
+if (!in_array($periode, $valid_periods, true)) {
+    $periode = 'semua';
+}
 $raw_filter_start = isset($_GET['tanggal_mulai']) && is_string($_GET['tanggal_mulai'])
     ? trim($_GET['tanggal_mulai'])
     : '';
 $raw_filter_end = isset($_GET['tanggal_selesai']) && is_string($_GET['tanggal_selesai'])
     ? trim($_GET['tanggal_selesai'])
     : '';
+$today = new DateTimeImmutable('today');
 $filter_start = '';
 $filter_end = '';
-foreach ([
-    'tanggal_mulai' => [$raw_filter_start, 'Tanggal mulai'],
-    'tanggal_selesai' => [$raw_filter_end, 'Tanggal selesai']
-] as $filter_name => $filter_values) {
-    $raw_date = $filter_values[0];
-    if ($raw_date === '') {
-        continue;
-    }
-    $parsed_date = DateTime::createFromFormat('!Y-m-d', $raw_date);
-    if (!$parsed_date || $parsed_date->format('Y-m-d') !== $raw_date) {
-        $notif .= '<div class="alert alert-warning">Format ' . $filter_values[1] . ' tidak valid.</div>';
-        continue;
-    }
-    if ($filter_name === 'tanggal_mulai') {
-        $filter_start = $raw_date;
-    } else {
-        $filter_end = $raw_date;
+if ($periode === '7hari') {
+    $filter_start = $today->modify('-6 days')->format('Y-m-d');
+    $filter_end = $today->format('Y-m-d');
+} elseif ($periode === '30hari') {
+    $filter_start = $today->modify('-29 days')->format('Y-m-d');
+    $filter_end = $today->format('Y-m-d');
+} elseif ($periode === 'bulan_ini') {
+    $filter_start = $today->modify('first day of this month')->format('Y-m-d');
+    $filter_end = $today->format('Y-m-d');
+} elseif ($periode === 'khusus') {
+    foreach ([
+        'tanggal_mulai' => [$raw_filter_start, 'Tanggal mulai'],
+        'tanggal_selesai' => [$raw_filter_end, 'Tanggal selesai']
+    ] as $filter_name => $filter_values) {
+        $raw_date = $filter_values[0];
+        if ($raw_date === '') {
+            continue;
+        }
+        $parsed_date = DateTime::createFromFormat('!Y-m-d', $raw_date);
+        if (!$parsed_date || $parsed_date->format('Y-m-d') !== $raw_date) {
+            $notif .= '<div class="alert alert-warning">Format ' . $filter_values[1] . ' tidak valid.</div>';
+            continue;
+        }
+        if ($filter_name === 'tanggal_mulai') {
+            $filter_start = $raw_date;
+        } else {
+            $filter_end = $raw_date;
+        }
     }
 }
 if ($filter_start !== '' && $filter_end !== '' && $filter_start > $filter_end) {
     $notif .= '<div class="alert alert-warning">Rentang tanggal tidak valid: tanggal mulai setelah tanggal selesai.</div>';
     $filter_start = '';
     $filter_end = '';
+    $periode = 'semua';
 }
-
-$filter_name = isset($_GET['nama']) && is_string($_GET['nama'])
-    ? substr(trim($_GET['nama']), 0, 100)
-    : '';
-$filter_company = isset($_GET['perusahaan']) && is_string($_GET['perusahaan'])
-    ? substr(trim($_GET['perusahaan']), 0, 100)
-    : '';
-$filter_medical_record = isset($_GET['no_rkm_medis']) && is_string($_GET['no_rkm_medis'])
-    ? substr(trim($_GET['no_rkm_medis']), 0, 30)
+$filter_search = isset($_GET['cari']) && is_string($_GET['cari'])
+    ? substr(trim($_GET['cari']), 0, 100)
     : '';
 
 $requested_tab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : '';
@@ -475,29 +486,25 @@ try {
         LEFT JOIN perusahaan pr ON rm.kode_perusahaan = pr.kode_perusahaan
         WHERE (? = '' OR n.tanggal_test >= ?)
           AND (? = '' OR n.tanggal_test <= ?)
-          AND (? = '' OR p.nm_pasien LIKE ?)
-          AND (? = '' OR IFNULL(pr.nama_perusahaan, 'Mandiri') LIKE ?)
-          AND (? = '' OR n.no_rkm_medis LIKE ?)
+          AND (? = '' OR p.nm_pasien LIKE ?
+               OR IFNULL(pr.nama_perusahaan, 'Mandiri') LIKE ?
+               OR n.no_rkm_medis LIKE ?)
         ORDER BY n.tanggal_test DESC
     ");
     if (!$stmt) {
         throw new Exception('Gagal menyiapkan pencarian hasil NAPFA.');
     }
-    $name_like = '%' . $filter_name . '%';
-    $company_like = '%' . $filter_company . '%';
-    $medical_record_like = '%' . $filter_medical_record . '%';
+    $search_like = '%' . $filter_search . '%';
     $stmt->bind_param(
-        'ssssssssss',
+        'ssssssss',
         $filter_start,
         $filter_start,
         $filter_end,
         $filter_end,
-        $filter_name,
-        $name_like,
-        $filter_company,
-        $company_like,
-        $filter_medical_record,
-        $medical_record_like
+        $filter_search,
+        $search_like,
+        $search_like,
+        $search_like
     );
     if (!$stmt->execute()) {
         throw new Exception('Gagal mengambil hasil NAPFA.');
@@ -568,29 +575,25 @@ try {
         )
         AND (? = '' OR r.tanggal >= ?)
         AND (? = '' OR r.tanggal <= ?)
-        AND (? = '' OR p.nm_pasien LIKE ?)
-        AND (? = '' OR IFNULL(pr.nama_perusahaan, 'Mandiri') LIKE ?)
-        AND (? = '' OR r.no_rkm_medis LIKE ?)
+        AND (? = '' OR p.nm_pasien LIKE ?
+             OR IFNULL(pr.nama_perusahaan, 'Mandiri') LIKE ?
+             OR r.no_rkm_medis LIKE ?)
         ORDER BY r.tanggal DESC
     ");
     if (!$pending_exam_stmt) {
         throw new Exception('Gagal menyiapkan daftar pasien yang menunggu pemeriksaan.');
     }
-    $name_like = '%' . $filter_name . '%';
-    $company_like = '%' . $filter_company . '%';
-    $medical_record_like = '%' . $filter_medical_record . '%';
+    $search_like = '%' . $filter_search . '%';
     $pending_exam_stmt->bind_param(
-        'ssssssssss',
+        'ssssssss',
         $filter_start,
         $filter_start,
         $filter_end,
         $filter_end,
-        $filter_name,
-        $name_like,
-        $filter_company,
-        $company_like,
-        $filter_medical_record,
-        $medical_record_like
+        $filter_search,
+        $search_like,
+        $search_like,
+        $search_like
     );
     if (!$pending_exam_stmt->execute()) {
         throw new Exception('Gagal mengambil daftar pasien yang menunggu pemeriksaan.');
@@ -630,7 +633,7 @@ $koneksi->close();
         Untuk meninjau hasil NAPFA serta mengisi atau memperbarui rekomendasi, klik nama pasien pada tab Menunggu Rekomendasi atau Selesai.
     </div>
 
-    <div class="card shadow mb-4">
+    <div class="card shadow mb-4 napfa-filter-card">
         <div class="card-header py-3">
             <h6 class="m-0 font-weight-bold text-primary"><i class="fas fa-filter mr-2"></i>Filter Hasil NAPFA</h6>
         </div>
@@ -638,65 +641,41 @@ $koneksi->close();
             <form method="get" id="napfaFilterForm">
                 <input type="hidden" name="tab" id="napfaActiveTab" value="<?= htmlspecialchars($active_tab) ?>">
                 <div class="form-row align-items-end">
-                    <div class="form-group col-md-4 col-lg-2">
-                        <label for="tanggal_mulai">Tanggal mulai</label>
+                    <div class="form-group col-12 col-sm-6 col-lg-2">
+                        <label for="napfaPeriode">Rentang waktu</label>
+                        <select name="periode" id="napfaPeriode" class="form-control">
+                            <option value="semua" <?= $periode === 'semua' ? 'selected' : '' ?>>Semua waktu</option>
+                            <option value="7hari" <?= $periode === '7hari' ? 'selected' : '' ?>>7 hari terakhir</option>
+                            <option value="30hari" <?= $periode === '30hari' ? 'selected' : '' ?>>30 hari terakhir</option>
+                            <option value="bulan_ini" <?= $periode === 'bulan_ini' ? 'selected' : '' ?>>Bulan ini</option>
+                            <option value="khusus" <?= $periode === 'khusus' ? 'selected' : '' ?>>Rentang khusus</option>
+                        </select>
+                    </div>
+                    <div class="form-group col-6 col-lg-2 napfa-custom-date" style="<?= $periode === 'khusus' ? '' : 'display:none' ?>">
+                        <label for="tanggal_mulai">Dari tanggal</label>
                         <input type="date" name="tanggal_mulai" id="tanggal_mulai" class="form-control" value="<?= htmlspecialchars($filter_start) ?>">
                     </div>
-                    <div class="form-group col-md-4 col-lg-2">
-                        <label for="tanggal_selesai">Tanggal selesai</label>
+                    <div class="form-group col-6 col-lg-2 napfa-custom-date" style="<?= $periode === 'khusus' ? '' : 'display:none' ?>">
+                        <label for="tanggal_selesai">Sampai tanggal</label>
                         <input type="date" name="tanggal_selesai" id="tanggal_selesai" class="form-control" value="<?= htmlspecialchars($filter_end) ?>">
                     </div>
-                    <div class="form-group col-md-4 col-lg-2">
-                        <label for="filter_nama">Nama pasien</label>
-                        <input type="search" name="nama" id="filter_nama" class="form-control" value="<?= htmlspecialchars($filter_name) ?>" placeholder="Cari nama">
+                    <div class="form-group col-12 col-lg-4">
+                        <label for="napfaSearch">Cari pasien, No. RM, atau perusahaan</label>
+                        <input type="search" name="cari" id="napfaSearch" class="form-control" value="<?= htmlspecialchars($filter_search) ?>" placeholder="Ketik nama, No. RM, atau perusahaan">
                     </div>
-                    <div class="form-group col-md-4 col-lg-2">
-                        <label for="filter_perusahaan">Perusahaan</label>
-                        <input type="search" name="perusahaan" id="filter_perusahaan" class="form-control" value="<?= htmlspecialchars($filter_company) ?>" placeholder="Cari perusahaan">
-                    </div>
-                    <div class="form-group col-md-4 col-lg-2">
-                        <label for="filter_no_rkm_medis">No. RM</label>
-                        <input type="search" name="no_rkm_medis" id="filter_no_rkm_medis" class="form-control" value="<?= htmlspecialchars($filter_medical_record) ?>" placeholder="Cari No. RM">
-                    </div>
-                    <div class="form-group col-md-4 col-lg-2 d-flex">
+                    <div class="form-group col-12 col-lg-2 d-flex napfa-filter-actions">
                         <button type="submit" class="btn btn-primary mr-2">
-                            <i class="fas fa-search mr-1"></i> Cari
+                            <i class="fas fa-search mr-1"></i>Cari
                         </button>
-                        <a href="napfa.php" class="btn btn-outline-secondary">Reset</a>
+                        <a href="napfa.php?tab=<?= urlencode($active_tab) ?>" class="btn btn-outline-secondary">Reset</a>
                     </div>
                 </div>
+                <small class="form-text text-muted">Pencarian dan rentang waktu diterapkan ke semua tab.</small>
             </form>
         </div>
     </div>
 
-    <?php if (false): ?>
-    <div class="card shadow mb-4 main-filter-card">
-        <div class="card-body">
-            <form id="mainFilterForm" method="GET" class="form-inline">
-                <div class="form-group mr-3">
-                    <label for="tanggal_mulai" class="mr-2 font-weight-bold">Dari:</label>
-                    <input type="date" name="tanggal_mulai" class="form-control" value="<?= htmlspecialchars($tanggal_mulai) ?>">
-                </div>
-                <div class="form-group mr-3">
-                    <label for="tanggal_selesai" class="mr-2 font-weight-bold">Sampai:</label>
-                    <input type="date" name="tanggal_selesai" class="form-control" value="<?= htmlspecialchars($tanggal_selesai) ?>">
-                </div>
-                <div class="form-group mr-3">
-                    <label for="perusahaan" class="mr-2 font-weight-bold">Perusahaan:</label>
-                    <input type="text" name="perusahaan" class="form-control" value="<?= htmlspecialchars($perusahaan_filter) ?>">
-                </div>
-                <div class="form-group mr-3">
-                    <label for="nama" class="mr-2 font-weight-bold">Nama:</label>
-                    <input type="text" name="nama" class="form-control" value="<?= htmlspecialchars($nama_filter) ?>">
-                </div>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-filter mr-1"></i> Tampilkan Data</button>
-                <a href="napfa.php" class="btn btn-secondary ml-2"><i class="fas fa-times mr-1"></i> Reset</a>
-            </form>
-        </div>
-    </div>
-    <?php endif; ?>
-
-    <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
+    <ul class="nav nav-tabs mb-4 napfa-tabs" id="myTab" role="tablist">
         <li class="nav-item">
             <a class="nav-link <?= $active_tab === 'pemeriksaan' ? 'active' : '' ?>" id="pemeriksaan-tab" data-toggle="tab" href="#pemeriksaan" role="tab">
                 <i class="fas fa-user-clock mr-1"></i> Menunggu Pemeriksaan
@@ -828,7 +807,7 @@ $koneksi->close();
                     </div>
                     <div class="card-body">
                         <div class="form-row">
-                            <div class="col-md-3 mb-3">
+                            <div class="col-md-2 mb-3">
                                 <label>No. Rekam Medis</label>
                                 <input type="text" class="form-control" id="selected_no_rkm_medis" readonly>
                                 <input type="hidden" name="no_rkm_medis" id="no_rkm_medis">
@@ -837,9 +816,13 @@ $koneksi->close();
                                 <input type="hidden" name="napfa_birth" value="">
                                 <input type="hidden" name="napfa_sex" value="">
                             </div>
-                            <div class="col-md-3 mb-3">
+                            <div class="col-md-2 mb-3">
                                 <label>Nama Pasien</label>
                                 <input type="text" class="form-control" id="nama_pasien" readonly>
+                            </div>
+                            <div class="col-md-2 mb-3">
+                                <label>Usia saat tes</label>
+                                <input type="text" class="form-control" id="napfa_age_display" readonly placeholder="-">
                             </div>
                             <div class="col-md-3 mb-3">
                                 <label>Perusahaan</label>
@@ -899,7 +882,7 @@ $koneksi->close();
                                         <td>1</td>
                                         <td>Sit-up</td>
                                         <td>
-                                            <input type="number" name="sit_up" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculateSitUpScore(this)">
+                                            <input type="number" name="sit_up" class="form-control form-control-sm result-input napfa-test" min="0" required>
                                             <label class="small"><input type="checkbox" name="not_assessed[sit_up]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[sit_up]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -916,7 +899,7 @@ $koneksi->close();
                                         <td>2</td>
                                         <td>Sit & Reach</td>
                                         <td>
-                                            <input type="number" step="0.1" name="sit_reach" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculateSitReachScore(this)">
+                                            <input type="number" step="0.1" name="sit_reach" class="form-control form-control-sm result-input napfa-test" min="0" required>
                                             <label class="small"><input type="checkbox" name="not_assessed[sit_reach]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[sit_reach]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -933,7 +916,7 @@ $koneksi->close();
                                         <td>3</td>
                                         <td>Push Up</td>
                                         <td>
-                                            <input type="number" name="push_up" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculatePushUpScore(this)">
+                                            <input type="number" name="push_up" class="form-control form-control-sm result-input napfa-test" min="0" required>
                                             <label class="small"><input type="checkbox" name="not_assessed[push_up]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[push_up]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -950,7 +933,7 @@ $koneksi->close();
                                         <td>4</td>
                                         <td>Standing Broad Jump</td>
                                         <td>
-                                            <input type="number" step="0.1" name="broad_jump" class="form-control form-control-sm result-input napfa-test" min="0" required oninput="calculateBroadJumpScore(this)">
+                                            <input type="number" step="0.1" name="broad_jump" class="form-control form-control-sm result-input napfa-test" min="0" required>
                                             <label class="small"><input type="checkbox" name="not_assessed[broad_jump]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[broad_jump]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -967,7 +950,7 @@ $koneksi->close();
                                         <td>5</td>
                                         <td>4x10m Shuttle Run</td>
                                         <td>
-                                            <input type="number" step="0.1" name="shuttle_run" class="form-control form-control-sm result-input napfa-test" min="0" placeholder="Detik, contoh 12.2" required oninput="calculateShuttleRunScore(this)">
+                                            <input type="number" step="0.1" name="shuttle_run" class="form-control form-control-sm result-input napfa-test" min="0" placeholder="Detik, contoh 12.2" required>
                                             <label class="small"><input type="checkbox" name="not_assessed[shuttle_run]" class="napfa-not-assessed"> Tidak dinilai</label>
                                             <input type="text" name="not_assessed_reason[shuttle_run]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -984,7 +967,7 @@ $koneksi->close();
                                         <td>6</td>
                                         <td>Rockport 1.609 km</td>
                                         <td>
-                                            <input type="text" name="run_walk_time" class="form-control form-control-sm result-input napfa-test" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49" required oninput="calculateRunWalkScore(this)">
+                                            <input type="text" name="run_walk_time" class="form-control form-control-sm result-input napfa-test" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49" required>
                                             <label class="small"><input type="checkbox" name="not_assessed[rockport]" class="napfa-not-assessed"> Tidak dinilai (mis. berhenti berjalan)</label>
                                             <input type="text" name="not_assessed_reason[rockport]" class="form-control form-control-sm napfa-not-assessed-reason" placeholder="Alasan" disabled>
                                         </td>
@@ -1215,6 +1198,10 @@ $koneksi->close();
 
 <style>
     .table-responsive { overflow-x: auto; }
+    .napfa-filter-card .form-group { margin-bottom: .75rem; }
+    .napfa-filter-actions .btn { flex: 1 1 auto; }
+    .napfa-tabs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+    .napfa-tabs .nav-item { flex: 0 0 auto; }
     .company-column { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .total-score { font-weight: bold; background-color: #e9ecef; }
     .action-buttons .btn { margin-right: 5px; }
@@ -1250,231 +1237,15 @@ $koneksi->close();
             position: static;
         }
     }
+    @media (max-width: 575.98px) {
+        .napfa-filter-actions { gap: .5rem; }
+        .napfa-filter-actions .btn { margin-right: 0 !important; }
+    }
 </style>
 
 <script src="../assets/sb-admin-2/vendor/datatables/jquery.dataTables.min.js"></script>
 <script src="../assets/sb-admin-2/vendor/datatables/dataTables.bootstrap4.min.js"></script>
 <script>
-// Fungsi untuk menghitung score dan keterangan otomatis dengan mapping yang baru
-function calculateSitUpScore(value) {
-    var score = 0;
-    var keterangan = '';
-    
-    if (value >= 45) {
-        score = 5;
-        keterangan = 'Performance Grade A: Sangat Baik';
-    } else if (value >= 35) {
-        score = 4;
-        keterangan = 'Performance Grade B: Baik';
-    } else if (value >= 25) {
-        score = 3;
-        keterangan = 'Performance Grade C: Cukup';
-    } else if (value >= 15) {
-        score = 2;
-        keterangan = 'Performance Grade D: Kurang';
-    } else {
-        score = 1;
-        keterangan = 'Performance Grade E: Sangat Kurang';
-    }
-    
-    $('input[name="sit_up_score"]').val(score);
-    $('input[name="sit_up_keterangan"]').val(keterangan);
-    calculateTotalScore();
-}
-
-function calculatePushUpScore(value) {
-    var score = 0;
-    var keterangan = '';
-    
-    if (value >= 50) {
-        score = 5;
-        keterangan = 'Performance Grade A: Sangat Baik';
-    } else if (value >= 40) {
-        score = 4;
-        keterangan = 'Performance Grade B: Baik';
-    } else if (value >= 30) {
-        score = 3;
-        keterangan = 'Performance Grade C: Cukup';
-    } else if (value >= 20) {
-        score = 2;
-        keterangan = 'Performance Grade D: Kurang';
-    } else {
-        score = 1;
-        keterangan = 'Performance Grade E: Sangat Kurang';
-    }
-    
-    $('input[name="push_up_score"]').val(score);
-    $('input[name="push_up_keterangan"]').val(keterangan);
-    calculateTotalScore();
-}
-
-function calculateSitReachScore(value) {
-    var score = 0;
-    var keterangan = '';
-    
-    if (value >= 45) {
-        score = 5;
-        keterangan = 'Performance Grade A: Sangat Baik';
-    } else if (value >= 35) {
-        score = 4;
-        keterangan = 'Performance Grade B: Baik';
-    } else if (value >= 25) {
-        score = 3;
-        keterangan = 'Performance Grade C: Cukup';
-    } else if (value >= 15) {
-        score = 2;
-        keterangan = 'Performance Grade D: Kurang';
-    } else {
-        score = 1;
-        keterangan = 'Performance Grade E: Sangat Kurang';
-    }
-    
-    $('input[name="sit_reach_score"]').val(score);
-    $('input[name="sit_reach_keterangan"]').val(keterangan);
-    calculateTotalScore();
-}
-
-function calculateBroadJumpScore(value) {
-    var score = 0;
-    var keterangan = '';
-    
-    if (value >= 250) {
-        score = 5;
-        keterangan = 'Performance Grade A: Sangat Baik';
-    } else if (value >= 220) {
-        score = 4;
-        keterangan = 'Performance Grade B: Baik';
-    } else if (value >= 190) {
-        score = 3;
-        keterangan = 'Performance Grade C: Cukup';
-    } else if (value >= 160) {
-        score = 2;
-        keterangan = 'Performance Grade D: Kurang';
-    } else {
-        score = 1;
-        keterangan = 'Performance Grade E: Sangat Kurang';
-    }
-    
-    $('input[name="broad_jump_score"]').val(score);
-    $('input[name="broad_jump_keterangan"]').val(keterangan);
-    calculateTotalScore();
-}
-
-function calculateShuttleRunScore(value) {
-    var score = 0;
-    var keterangan = '';
-    
-    if (value <= 9.5) {
-        score = 5;
-        keterangan = 'Performance Grade A: Sangat Baik';
-    } else if (value <= 10.5) {
-        score = 4;
-        keterangan = 'Performance Grade B: Baik';
-    } else if (value <= 11.5) {
-        score = 3;
-        keterangan = 'Performance Grade C: Cukup';
-    } else if (value <= 12.5) {
-        score = 2;
-        keterangan = 'Performance Grade D: Kurang';
-    } else {
-        score = 1;
-        keterangan = 'Performance Grade E: Sangat Kurang';
-    }
-    
-    $('input[name="shuttle_run_score"]').val(score);
-    $('input[name="shuttle_run_keterangan"]').val(keterangan);
-    calculateTotalScore();
-}
-
-function calculateRunWalkScore(value) {
-    if (!value) return;
-    
-    var score = 0;
-    var keterangan = '';
-    
-    var match = /^(\d{1,2}):([0-5]\d)$/.exec(String(value).trim());
-    if (!match || Number(match[1]) * 60 + Number(match[2]) <= 0) {
-        $('input[name="run_walk_score"]').val('');
-        $('input[name="run_walk_keterangan"]').val('Waktu tidak valid (MM:SS, contoh 10:49)');
-        calculateTotalScore();
-        return;
-    }
-
-    var totalMinutes = Number(match[1]) + Number(match[2]) / 60;
-    
-    if (totalMinutes <= 10) {
-        score = 5;
-        keterangan = 'Performance Grade A: Sangat Baik';
-    } else if (totalMinutes <= 12) {
-        score = 4;
-        keterangan = 'Performance Grade B: Baik';
-    } else if (totalMinutes <= 14) {
-        score = 3;
-        keterangan = 'Performance Grade C: Cukup';
-    } else if (totalMinutes <= 16) {
-        score = 2;
-        keterangan = 'Performance Grade D: Kurang';
-    } else {
-        score = 1;
-        keterangan = 'Performance Grade E: Sangat Kurang';
-    }
-    
-    $('input[name="run_walk_score"]').val(score);
-    $('input[name="run_walk_keterangan"]').val(keterangan);
-    calculateTotalScore();
-}
-
-function calculateTotalScore() {
-    var total = 0;
-    $('.score-input').each(function() {
-        var score = parseInt($(this).val()) || 0;
-        total += score;
-    });
-    
-    $('#total_score').val(total);
-    
-    // Tentukan kategori berdasarkan aturan baru
-    var grades = [];
-    $('input[name$="_keterangan"]').each(function() {
-        var gradeText = $(this).val();
-        if (gradeText) {
-            // Extract grade letter from "Performance Grade X: ..."
-            var gradeMatch = gradeText.match(/Performance Grade ([A-E]):/);
-            if (gradeMatch && gradeMatch[1]) {
-                grades.push(gradeMatch[1]);
-            }
-        }
-    });
-    
-    // Hitung kategori berdasarkan aturan
-    var minGrade = 'A';
-    var totalPoints = 0;
-    
-    grades.forEach(function(grade) {
-        switch(grade) {
-            case 'A': totalPoints += 5; break;
-            case 'B': totalPoints += 4; break;
-            case 'C': totalPoints += 3; break;
-            case 'D': totalPoints += 2; break;
-            case 'E': totalPoints += 1; break;
-        }
-        if (grade > minGrade) minGrade = grade;
-    });
-    
-    var kategori = '';
-    if (minGrade >= 'C' && totalPoints >= 21) {
-        kategori = 'Gold';
-    } else if (minGrade >= 'D' && totalPoints >= 15) {
-        kategori = 'Silver';
-    } else if (minGrade >= 'E' && totalPoints >= 6) {
-        kategori = 'Bronze';
-    } else {
-        kategori = 'Tidak Masuk Kategori';
-    }
-    
-    $('#kategori').val(kategori);
-}
-
 // Fungsi untuk menghitung IMT
 function calculateIMT() {
     var tinggi_badan = parseFloat($('#tinggi_badan').val()) || 0;
@@ -1502,6 +1273,12 @@ function calculateIMT() {
 }
 
  $(document).ready(function() {
+    function updateCustomDateFields() {
+        $('.napfa-custom-date').toggle($('#napfaPeriode').val() === 'khusus');
+    }
+    $('#napfaPeriode').on('change', updateCustomDateFields);
+    updateCustomDateFields();
+
     // DataTables cannot initialize a body row that uses colspan for the empty state.
     var $resultsTable = $('#dataTable');
     if ($resultsTable.find('tbody tr').length && !$resultsTable.find('tbody td[colspan]').length) {
