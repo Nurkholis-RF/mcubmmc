@@ -1019,6 +1019,9 @@ include 'sidebar.php';
                                                         <button type="button" class="btn btn-sm btn-info btn-detail" data-id="<?= (int)$row['id'] ?>" title="Detail">
                                                             <i class="fas fa-eye"></i>
                                                         </button>
+                                                        <button type="button" class="btn btn-sm btn-warning btn-edit" data-id="<?= (int)$row['id'] ?>" title="Edit">
+                                                            <i class="fas fa-edit"></i>
+                                                        </button>
                                                     </td>
                                                 </tr>
                                             <?php endforeach; ?>
@@ -1417,4 +1420,4 @@ $(document).ready(function() {
 <script>
 window.NAPFA_SCORE_RULES = <?= json_encode($NAPFA_SCORE_RULES, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
-<script src="../assets/js/napfa-scoring.js"></script>
+<script src="../assets/js/napfa-scoring.js?v=<?= (int)filemtime(__DIR__ . '/../assets/js/napfa-scoring.js') ?>"></script>
