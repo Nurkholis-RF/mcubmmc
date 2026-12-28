@@ -15,13 +15,11 @@ if (isset($_GET['id'])) {
     
     try {
         $sql = "SELECT n.*, p.nm_pasien, p.umur, p.tgl_lahir, p.jk,
-                       IFNULL(pr.nama_perusahaan, 'Mandiri') as perusahaan,
-                       d.nik as dokter_nik, d.nama as nama_dokter
+               IFNULL(pr.nama_perusahaan, 'Mandiri') as perusahaan
                 FROM napfa_results n
                 JOIN pasien p ON n.no_rkm_medis = p.no_rkm_medis
                 LEFT JOIN registrasi_mcu rm ON n.registrasi_mcu_id = rm.id
                 LEFT JOIN perusahaan pr ON rm.kode_perusahaan = pr.kode_perusahaan
-                LEFT JOIN dokter d ON n.dokter_pemeriksa = d.nik
                 WHERE n.id = $id";
         
         $result = $koneksi->query($sql);
@@ -66,13 +64,6 @@ if (isset($_GET['id'])) {
                 }
             }
             
-            // Get doctor list
-            $dokter_list = [];
-            $result_dokter = $koneksi->query("SELECT nik, nama, sip FROM dokter ORDER BY nama");
-            if ($result_dokter) {
-                $dokter_list = $result_dokter->fetch_all(MYSQLI_ASSOC);
-            }
-            
             echo '
             <input type="hidden" name="edit_id" value="' . $data['id'] . '">
             <input type="hidden" name="napfa_age" value="' . (int)$edit_age . '">
@@ -101,35 +92,21 @@ if (isset($_GET['id'])) {
             </div>
 
             <div class="row">
-                <div class="col-md-2 mb-3">
+                <div class="col-md-3 mb-3">
                     <label>Tinggi Badan (cm)</label>
                     <input type="number" step="0.1" name="tinggi_badan" class="form-control" value="' . $data['tinggi_badan'] . '" required>
                 </div>
-                <div class="col-md-2 mb-3">
+                <div class="col-md-3 mb-3">
                     <label>Berat Badan (kg)</label>
                     <input type="number" step="0.1" name="berat_badan" class="form-control" value="' . $data['berat_badan'] . '" required>
                 </div>
-                <div class="col-md-2 mb-3">
+                <div class="col-md-3 mb-3">
                     <label>IMT</label>
                     <input type="text" class="form-control" value="' . number_format($data['imt'], 2) . '" readonly style="background-color: #e9ecef;">
                 </div>
-                <div class="col-md-2 mb-3">
+                <div class="col-md-3 mb-3">
                     <label>Lingkar Perut (cm)</label>
                     <input type="number" step="0.1" name="lingkar_perut" class="form-control" value="' . $data['lingkar_perut'] . '">
-                </div>
-                <div class="col-md-4 mb-3">
-                    <label>Dokter Pemeriksa</label>
-                    <select name="dokter_pemeriksa" class="form-control" required>
-                        <option value="">-- Pilih Dokter --</option>';
-            
-            foreach ($dokter_list as $dokter) {
-                $selected = ($dokter['nik'] == $data['dokter_pemeriksa']) ? 'selected' : '';
-                echo '<option value="' . htmlspecialchars($dokter['nik']) . '" ' . $selected . '>
-                        ' . htmlspecialchars($dokter['nama']) . ' (' . htmlspecialchars($dokter['sip']) . ')
-                      </option>';
-            }
-            
-            echo '</select>
                 </div>
             </div>
 

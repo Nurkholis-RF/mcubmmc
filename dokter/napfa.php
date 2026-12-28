@@ -180,7 +180,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
     $berat_badan = floatval($_POST['berat_badan'] ?? 0);
     $imt = floatval($_POST['imt'] ?? 0); // Ambil nilai IMT dari form
     $lingkar_perut = floatval($_POST['lingkar_perut'] ?? 0);
-    $dokter_pemeriksa = $koneksi->real_escape_string($_POST['dokter_pemeriksa'] ?? '');
+    $dokter_pemeriksa = $koneksi->real_escape_string($valid_dokter_nik);
     
     // Test results
     $sit_up = intval($_POST['sit_up'] ?? 0);
@@ -289,7 +289,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
     $berat_badan = floatval($_POST['berat_badan'] ?? 0);
     $imt = floatval($_POST['imt'] ?? 0); // Ambil nilai IMT dari form
     $lingkar_perut = floatval($_POST['lingkar_perut'] ?? 0);
-    $dokter_pemeriksa = $koneksi->real_escape_string($_POST['dokter_pemeriksa'] ?? '');
+    $dokter_pemeriksa = $koneksi->real_escape_string($valid_dokter_nik);
     
     // Test results
     $sit_up = intval($_POST['sit_up'] ?? 0);
@@ -605,17 +605,6 @@ try {
     $notif .= '<div class="alert alert-danger">Gagal memuat pasien yang menunggu pemeriksaan NAPFA: ' . htmlspecialchars($e->getMessage()) . '</div>';
 }
 
-// Get doctor list - TAMPILKAN NAMA DOKTER TAPI SIMPAN NIK
- $dokter_list = [];
-try {
-    $result_dokter = $koneksi->query("SELECT nik, nama, sip FROM dokter ORDER BY nama");
-    if ($result_dokter) {
-        $dokter_list = $result_dokter->fetch_all(MYSQLI_ASSOC);
-    }
-} catch (Exception $e) {
-    // Handle error silently
-}
-
 include 'header_dokter.php';
 include 'sidebar_dokter.php';
 include 'navbar_dokter.php';
@@ -855,14 +844,7 @@ $koneksi->close();
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label>Dokter Pemeriksa</label>
-                                <select name="dokter_pemeriksa" class="form-control" required>
-                                    <option value="">-- Pilih Dokter --</option>
-                                    <?php foreach ($dokter_list as $dokter): ?>
-                                    <option value="<?= htmlspecialchars($dokter['nik']) ?>">
-                                        <?= htmlspecialchars($dokter['nama']) ?> (<?= htmlspecialchars($dokter['sip']) ?>)
-                                    </option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <input type="text" class="form-control" value="<?= htmlspecialchars($dokter_data['nama'] ?? $username) ?>" readonly>
                             </div>
                         </div>
 
