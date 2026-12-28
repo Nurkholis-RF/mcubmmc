@@ -170,7 +170,7 @@ try {
                         </tr>
                         <tr>
                             <td>6</td>
-                            <td>Rockport 1.609 km</td>
+                            <td>Rockport 1.609 meter</td>
                             <td><?= $napfa_scores['rockport'] > 0 ? napfaFormatTime($data['run_walk_time']) . ' (menit:detik)' : 'Tidak dinilai' ?></td>
                             <td><?= $napfa_scores['rockport'] ?: '—' ?></td>
                             <td><?= htmlspecialchars($napfa_labels['rockport']) ?></td>

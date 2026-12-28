@@ -95,9 +95,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_recommendation
 
     $recommendation_id = filter_var($_POST['recommendation_id'] ?? null, FILTER_VALIDATE_INT);
     $recommendation = trim((string)($_POST['rekomendasi'] ?? ''));
+    $improvements = trim((string)($_POST['komponen_perlu_ditingkatkan'] ?? ''));
     $preview_reviewed = ($_POST['preview_reviewed'] ?? '') === '1';
-    if (!$recommendation_id || $recommendation === '') {
-        $_SESSION['error_message'] = 'Pilih hasil NAPFA yang valid dan isi rekomendasi.';
+    if (!$recommendation_id || $recommendation === '' || $improvements === '') {
+        $_SESSION['error_message'] = 'Pilih hasil NAPFA yang valid, lalu isi komponen yang perlu ditingkatkan dan rekomendasi.';
     } elseif (!$preview_reviewed) {
         $_SESSION['error_message'] = 'Tinjau seluruh hasil pemeriksaan NAPFA sebelum menyimpan rekomendasi.';
     } else {
@@ -125,11 +126,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_recommendation
             } elseif (!napfaHasTestEntries($record)) {
                 $_SESSION['error_message'] = 'Hasil pemeriksaan NAPFA belum diinput oleh petugas.';
             } else {
-                $update_stmt = $koneksi->prepare("UPDATE napfa_results SET rekomendasi = ?, dokter_rekomendasi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
+                $update_stmt = $koneksi->prepare("UPDATE napfa_results SET komponen_perlu_ditingkatkan = ?, rekomendasi = ?, dokter_rekomendasi = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
                 if (!$update_stmt) {
                     throw new Exception('Gagal menyiapkan penyimpanan rekomendasi.');
                 }
-                $update_stmt->bind_param('ssi', $recommendation, $valid_dokter_nik, $recommendation_id);
+                $update_stmt->bind_param('sssi', $improvements, $recommendation, $valid_dokter_nik, $recommendation_id);
                 if (!$update_stmt->execute()) {
                     throw new Exception('Gagal menyimpan rekomendasi NAPFA.');
                 }
@@ -962,10 +963,10 @@ $koneksi->close();
                                         </td>
                                     </tr>
                                     
-                                    <!-- Rockport 1.609 km -->
+                                    <!-- Rockport 1.609 meter -->
                                     <tr>
                                         <td>6</td>
-                                        <td>Rockport 1.609 km</td>
+                                        <td>Rockport 1.609 meter</td>
                                         <td>
                                             <input type="text" name="run_walk_time" class="form-control form-control-sm result-input napfa-test" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49" required>
                                             <label class="small"><input type="checkbox" name="not_assessed[rockport]" class="napfa-not-assessed"> Tidak dinilai (mis. berhenti berjalan)</label>
@@ -1412,10 +1413,11 @@ function calculateIMT() {
 
             var preview = document.getElementById('recommendationPreview');
             var $textarea = $('#napfa_rekomendasi');
+            var $improvements = $('#napfa_komponen_perlu_ditingkatkan');
             var $reviewed = $('#napfa_preview_reviewed');
             var $saveButton = $modal.find('button[name="submit_recommendation"]');
             var $hint = $('#recommendationReviewHint');
-            if (!preview || !$textarea.length || !$reviewed.length) {
+            if (!preview || !$textarea.length || !$improvements.length || !$reviewed.length) {
                 return;
             }
 
@@ -1427,8 +1429,9 @@ function calculateIMT() {
                 if (hasReachedEnd) {
                     $reviewed.val('1');
                     $textarea.prop('disabled', false);
+                    $improvements.prop('disabled', false);
                     $saveButton.prop('disabled', false);
-                    $hint.text('Seluruh hasil telah ditampilkan. Kolom rekomendasi sudah aktif.');
+                    $hint.text('Seluruh hasil telah ditampilkan. Kolom komponen dan rekomendasi sudah aktif.');
                     $(preview).off('scroll', updateReviewState);
                 }
             }

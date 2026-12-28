@@ -93,20 +93,6 @@ try {
     $napfa_total = $napfa_report['complete'] ? $napfa_report['total'] : '—';
     $napfa_category = $napfa_report['category'];
     $napfa_explanation = napfaCategoryExplanation($napfa_report);
-    $napfa_components = [
-        'sit_up' => 'Sit-up (otot perut)',
-        'sit_reach' => 'Sit & Reach (fleksibilitas)',
-        'push_up' => 'Push-up (kekuatan lengan)',
-        'broad_jump' => 'Standing Broad Jump (daya ledak tungkai)',
-        'shuttle_run' => 'Shuttle Run (kelincahan)',
-        'rockport' => 'Rockport (daya tahan kardiorespirasi)'
-    ];
-    $napfa_improvements = [];
-    foreach ($napfa_scores as $test => $score) {
-        if ($score > 0 && $score <= 2) {
-            $napfa_improvements[] = $napfa_components[$test] . ', skor ' . $score;
-        }
-    }
     $imt_value = (float)$data['imt'];
     if ($imt_value < 18.5) {
         $imt_category = 'Berat badan kurang';
@@ -446,7 +432,7 @@ try {
                             </tr>
                             <tr>
                                 <td>6</td>
-                                <td>Rockport 1.609 km</td>
+                                <td>Rockport 1.609 meter</td>
                                 <td><?= htmlspecialchars($napfa_display['rockport']) ?></td>
                                 <td class="score-cell"><?= $napfa_scores['rockport'] ?: '—' ?></td>
                                 <td class="keterangan-cell"><?= htmlspecialchars($napfa_labels['rockport']) ?></td>
@@ -465,9 +451,7 @@ try {
             <div class="test-section improvement-section">
                 <div class="test-title">KOMPONEN YANG PERLU DITINGKATKAN</div>
                 <div class="test-content">
-                    <?= $napfa_improvements
-                        ? htmlspecialchars(implode('; ', $napfa_improvements)) . '.'
-                        : ($napfa_report['complete'] ? 'Tidak ada komponen dengan skor kurang atau buruk.' : 'Belum dapat ditentukan sampai enam tes dinilai.') ?>
+                    <?= nl2br(htmlspecialchars(trim((string)($data['komponen_perlu_ditingkatkan'] ?? '')))) ?>
                 </div>
             </div>
 

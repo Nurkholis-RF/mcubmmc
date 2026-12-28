@@ -216,7 +216,7 @@ try {
                             </tr>
                             <tr>
                                 <td>6</td>
-                                <td>Rockport 1.609 km</td>
+                                <td>Rockport 1.609 meter</td>
                                 <td>
                                     <input type="text" name="run_walk_time" class="form-control run-walk-input" value="<?= htmlspecialchars($data['run_walk_time']) ?>" placeholder="MM:SS, contoh 10:49" pattern="[0-9]{1,2}:[0-5][0-9]" maxlength="5" title="Gunakan format MM:SS, contoh 10:49">
                                 </td>

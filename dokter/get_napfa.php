@@ -685,7 +685,7 @@ function getKategoriColor($kategori) {
                                         </td>
                                     </tr>
                                     <tr>
-                                        <td><strong>Rockport 1.609 km</strong></td>
+                                        <td><strong>Rockport 1.609 meter</strong></td>
                                         <td>
                                             <span class="view-value"><?= $data_napfa['run_walk_time'] ?></span>
                                             <input type="text" class="edit-value" name="run_walk_time" value="<?= $data_napfa['run_walk_time'] ?>" placeholder="MM:SS, contoh 10:49" title="Gunakan format MM:SS, contoh 10:49" maxlength="5" style="display:none; width: 140px;">

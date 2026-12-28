@@ -80,7 +80,7 @@ $tests = [
     ['Push up', 'push_up', 'push_up', 'kali'],
     ['Standing broad jump', 'broad_jump', 'broad_jump', 'cm'],
     ['4x10m shuttle run', 'shuttle_run', 'shuttle_run', 'detik'],
-    ['Rockport 1.609 km', 'run_walk_time', 'rockport', 'menit:detik'],
+    ['Rockport 1.609 meter', 'run_walk_time', 'rockport', 'menit:detik'],
 ];
 $summary = napfaBuildReportResults($data);
 $escape = function ($value) {
@@ -187,13 +187,15 @@ $format_test_value = function ($test, $key, $unit) use ($data, $summary, $escape
                         <?= $previous_recommendation !== '' ? 'Edit Rekomendasi Dokter Spesialis Okupasi' : 'Rekomendasi Dokter Spesialis Okupasi' ?>
                     </div>
                     <div class="card-body">
-                        <p class="small text-muted" id="recommendationReviewHint">Untuk mengaktifkan kolom rekomendasi dan tombol simpan, gulir panel hasil pemeriksaan di sebelah kiri hingga paling bawah.</p>
+                        <p class="small text-muted" id="recommendationReviewHint">Untuk mengaktifkan kolom komponen, rekomendasi, dan tombol simpan, gulir panel hasil pemeriksaan di sebelah kiri hingga paling bawah.</p>
                         <?php if ($previous_recommendation !== ''): ?>
                             <div class="alert alert-secondary">
                                 <strong>Rekomendasi sebelumnya</strong>
                                 <div class="mt-2"><?= nl2br($escape($previous_recommendation)) ?></div>
                             </div>
                         <?php endif; ?>
+                        <label for="napfa_komponen_perlu_ditingkatkan">Komponen yang perlu ditingkatkan</label>
+                        <textarea name="komponen_perlu_ditingkatkan" id="napfa_komponen_perlu_ditingkatkan" class="form-control mb-3" rows="4" required disabled><?= $escape($data['komponen_perlu_ditingkatkan'] ?? '') ?></textarea>
                         <label for="napfa_rekomendasi"><?= $previous_recommendation !== '' ? 'Perbarui rekomendasi' : 'Rekomendasi' ?></label>
                         <textarea name="rekomendasi" id="napfa_rekomendasi" class="form-control" rows="8" required disabled><?= $escape($data['rekomendasi'] ?? '') ?></textarea>
                     </div>
