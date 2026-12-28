@@ -11,27 +11,6 @@ if (!isset($_SESSION['user']) || ($_SESSION['role'] ?? '') !== 'dokter') {
 include '../conf/koneksi.php';
 require_once __DIR__ . '/../includes/napfa_scoring.php';
 
-$is_occupational_specialist = false;
-$doctor_nik = trim((string)($_SESSION['nik'] ?? ''));
-if ($doctor_nik !== '') {
-    $specialty_stmt = $koneksi->prepare("SELECT jabatan FROM dokter WHERE nik = ? LIMIT 1");
-    if (!$specialty_stmt) {
-        http_response_code(500);
-        exit('Gagal memverifikasi hak akses rekomendasi NAPFA.');
-    }
-    $specialty_stmt->bind_param('s', $doctor_nik);
-    if (!$specialty_stmt->execute()) {
-        $specialty_stmt->close();
-        http_response_code(500);
-        exit('Gagal memverifikasi hak akses rekomendasi NAPFA.');
-    }
-    $specialty = $specialty_stmt->get_result()->fetch_assoc();
-    $specialty_stmt->close();
-    $job_title = strtolower(trim((string)($specialty['jabatan'] ?? '')));
-    $is_occupational_specialist = strpos($job_title, 'spesialis') !== false
-        && strpos($job_title, 'okupasi') !== false;
-}
-
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id || $id <= 0) {
     http_response_code(400);
@@ -180,34 +159,25 @@ $format_test_value = function ($test, $key, $unit) use ($data, $summary, $escape
             </div>
         </div>
 
-        <?php if ($is_occupational_specialist): ?>
-            <div class="col-lg-5">
-                <div class="card border-warning recommendation-editor">
-                    <div class="card-header bg-light font-weight-bold">
-                        <?= $previous_recommendation !== '' ? 'Edit Rekomendasi Dokter Spesialis Okupasi' : 'Rekomendasi Dokter Spesialis Okupasi' ?>
-                    </div>
-                    <div class="card-body">
-                        <p class="small text-muted" id="recommendationReviewHint">Untuk mengaktifkan kolom komponen, rekomendasi, dan tombol simpan, gulir panel hasil pemeriksaan di sebelah kiri hingga paling bawah.</p>
-                        <?php if ($previous_recommendation !== ''): ?>
-                            <div class="alert alert-secondary">
-                                <strong>Rekomendasi sebelumnya</strong>
-                                <div class="mt-2"><?= nl2br($escape($previous_recommendation)) ?></div>
-                            </div>
-                        <?php endif; ?>
-                        <label for="napfa_komponen_perlu_ditingkatkan">Komponen yang perlu ditingkatkan</label>
-                        <textarea name="komponen_perlu_ditingkatkan" id="napfa_komponen_perlu_ditingkatkan" class="form-control mb-3" rows="4" required disabled><?= $escape($data['komponen_perlu_ditingkatkan'] ?? '') ?></textarea>
-                        <label for="napfa_rekomendasi"><?= $previous_recommendation !== '' ? 'Perbarui rekomendasi' : 'Rekomendasi' ?></label>
-                        <textarea name="rekomendasi" id="napfa_rekomendasi" class="form-control" rows="8" required disabled><?= $escape($data['rekomendasi'] ?? '') ?></textarea>
-                    </div>
+        <div class="col-lg-5">
+            <div class="card border-warning recommendation-editor">
+                <div class="card-header bg-light font-weight-bold">
+                    <?= $previous_recommendation !== '' ? 'Edit Rekomendasi Dokter' : 'Rekomendasi Dokter' ?>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted" id="recommendationReviewHint">Untuk mengaktifkan kolom komponen, rekomendasi, dan tombol simpan, gulir panel hasil pemeriksaan di sebelah kiri hingga paling bawah.</p>
+                    <?php if ($previous_recommendation !== ''): ?>
+                        <div class="alert alert-secondary">
+                            <strong>Rekomendasi sebelumnya</strong>
+                            <div class="mt-2"><?= nl2br($escape($previous_recommendation)) ?></div>
+                        </div>
+                    <?php endif; ?>
+                    <label for="napfa_komponen_perlu_ditingkatkan">Komponen yang perlu ditingkatkan</label>
+                    <textarea name="komponen_perlu_ditingkatkan" id="napfa_komponen_perlu_ditingkatkan" class="form-control mb-3" rows="4" required disabled><?= $escape($data['komponen_perlu_ditingkatkan'] ?? '') ?></textarea>
+                    <label for="napfa_rekomendasi"><?= $previous_recommendation !== '' ? 'Perbarui rekomendasi' : 'Rekomendasi' ?></label>
+                    <textarea name="rekomendasi" id="napfa_rekomendasi" class="form-control" rows="8" required disabled><?= $escape($data['rekomendasi'] ?? '') ?></textarea>
                 </div>
             </div>
-        <?php elseif (trim((string)($data['rekomendasi'] ?? '')) !== ''): ?>
-            <div class="col-lg-5">
-                <div class="alert alert-info mb-0">
-                    <strong>Rekomendasi:</strong><br>
-                    <?= nl2br($escape($data['rekomendasi'])) ?>
-                </div>
-            </div>
-        <?php endif; ?>
+        </div>
     </div>
 </div>

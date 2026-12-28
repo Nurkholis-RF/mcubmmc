@@ -78,21 +78,12 @@ try {
     error_log("Error mengambil data dokter lengkap: " . $e->getMessage());
 }
 
-$jabatan_dokter = strtolower(trim((string)($dokter_data['jabatan'] ?? '')));
-$is_occupational_specialist = strpos($jabatan_dokter, 'spesialis') !== false
-    && strpos($jabatan_dokter, 'okupasi') !== false;
-
 if (isset($_GET['delete_id'])) {
     http_response_code(403);
     exit('Penghapusan hasil NAPFA hanya dapat dilakukan oleh petugas.');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_recommendation'])) {
-    if (!$is_occupational_specialist) {
-        http_response_code(403);
-        exit('Hanya dokter spesialis okupasi yang dapat mengisi rekomendasi NAPFA.');
-    }
-
     $recommendation_id = filter_var($_POST['recommendation_id'] ?? null, FILTER_VALIDATE_INT);
     $recommendation = trim((string)($_POST['rekomendasi'] ?? ''));
     $improvements = trim((string)($_POST['komponen_perlu_ditingkatkan'] ?? ''));
@@ -210,11 +201,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_edit'])) {
     try {
         $submission = napfaBuildSubmission($koneksi, $_POST);
         $recommendation_text = trim((string)$submission['rekomendasi']);
+        $improvements_text = trim((string)($_POST['komponen_perlu_ditingkatkan'] ?? ''));
+        if (array_key_exists('rekomendasi', $_POST) &&
+            (($recommendation_text === '') !== ($improvements_text === ''))) {
+            throw new InvalidArgumentException('Isi komponen yang perlu ditingkatkan dan rekomendasi secara bersamaan.');
+        }
         $recommendation_author = $recommendation_text !== ''
             ? "'" . $koneksi->real_escape_string($valid_dokter_nik) . "'"
             : 'NULL';
-        $recommendation_update = $is_occupational_specialist && array_key_exists('rekomendasi', $_POST)
-            ? ", rekomendasi = '" . $koneksi->real_escape_string($recommendation_text) . "', dokter_rekomendasi = $recommendation_author"
+        $recommendation_update = array_key_exists('rekomendasi', $_POST)
+            ? ", komponen_perlu_ditingkatkan = '" . $koneksi->real_escape_string($improvements_text) . "', rekomendasi = '" . $koneksi->real_escape_string($recommendation_text) . "', dokter_rekomendasi = $recommendation_author"
             : '';
         $sit_up = $submission['sit_up'];
         $sit_up_score = $submission['sit_up_score'];
@@ -318,9 +314,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
     
     try {
         $submission = napfaBuildSubmission($koneksi, $_POST);
-        $rekomendasi = $is_occupational_specialist
-            ? $koneksi->real_escape_string($submission['rekomendasi'])
-            : '';
+        $improvements_text = trim((string)($_POST['komponen_perlu_ditingkatkan'] ?? ''));
+        if (($submission['rekomendasi'] === '') !== ($improvements_text === '')) {
+            throw new InvalidArgumentException('Isi komponen yang perlu ditingkatkan dan rekomendasi secara bersamaan.');
+        }
+        $rekomendasi = $koneksi->real_escape_string($submission['rekomendasi']);
+        $komponen_perlu_ditingkatkan = $koneksi->real_escape_string($improvements_text);
         $recommendation_author = trim((string)$rekomendasi) !== ''
             ? "'" . $koneksi->real_escape_string($valid_dokter_nik) . "'"
             : 'NULL';
@@ -356,7 +355,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
              broad_jump, broad_jump_score, broad_jump_keterangan,
              shuttle_run, shuttle_run_score, shuttle_run_keterangan,
              run_walk_time, run_walk_score, run_walk_keterangan,
-             total_score, kategori, rekomendasi, dokter_rekomendasi)
+             total_score, kategori, komponen_perlu_ditingkatkan, rekomendasi, dokter_rekomendasi)
             VALUES (
                 '$no_rkm_medis',
                 $registrasi_mcu_id,
@@ -386,6 +385,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['submit_hasil'])) {
                 '$run_walk_keterangan',
                 $total_score,
                 '$kategori',
+                '$komponen_perlu_ditingkatkan',
                 '$rekomendasi',
                 $recommendation_author
             )";
@@ -979,12 +979,12 @@ $koneksi->close();
                                 </tbody>
                             </table>
                         </div>
-                        <?php if ($is_occupational_specialist): ?>
-                            <div class="form-group mt-3">
-                                <label for="rekomendasi_baru">Rekomendasi Dokter Spesialis Okupasi</label>
-                                <textarea name="rekomendasi" id="rekomendasi_baru" class="form-control" rows="4" placeholder="Tuliskan rekomendasi pemeriksaan atau tindak lanjut"></textarea>
-                            </div>
-                        <?php endif; ?>
+                        <div class="form-group mt-3">
+                            <label for="komponen_perlu_ditingkatkan_baru">Komponen yang perlu ditingkatkan</label>
+                            <textarea name="komponen_perlu_ditingkatkan" id="komponen_perlu_ditingkatkan_baru" class="form-control mb-3" rows="3" placeholder="Tuliskan komponen yang perlu ditingkatkan"></textarea>
+                            <label for="rekomendasi_baru">Rekomendasi Dokter</label>
+                            <textarea name="rekomendasi" id="rekomendasi_baru" class="form-control" rows="4" placeholder="Tuliskan rekomendasi pemeriksaan atau tindak lanjut"></textarea>
+                        </div>
 
                         <div class="d-flex justify-content-between mt-4">
                             <button type="submit" name="submit_hasil" class="btn btn-primary">
@@ -1030,7 +1030,7 @@ $koneksi->close();
                                             <td><?= !empty($row['tanggal_test']) ? date('d-m-Y', strtotime($row['tanggal_test'])) : 'N/A' ?></td>
                                             <td><?= htmlspecialchars($row['no_rkm_medis']) ?></td>
                                             <td>
-                                                <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="<?= $is_occupational_specialist ? '1' : '0' ?>" data-recommendation-mode="create">
+                                                <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="1" data-recommendation-mode="create">
                                                     <?= htmlspecialchars($row['nm_pasien']) ?>
                                                 </button>
                                             </td>
@@ -1069,16 +1069,14 @@ $koneksi->close();
                                     <th>Perusahaan</th>
                                     <th>Total Score</th>
                                     <th>Kategori</th>
-                                    <?php if ($is_occupational_specialist): ?>
-                                        <th>Status Rekomendasi</th>
-                                    <?php endif; ?>
+                                    <th>Status Rekomendasi</th>
                                     <th>Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($hasil_napfa_selesai)): ?>
                                     <tr>
-                                        <td colspan="<?= $is_occupational_specialist ? 9 : 8 ?>" class="text-center py-4">
+                                        <td colspan="9" class="text-center py-4">
                                             <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
                                             <p class="text-muted">Belum ada hasil NAPFA yang sudah direkomendasikan.</p>
                                         </td>
@@ -1090,7 +1088,7 @@ $koneksi->close();
                                     <td><?= date('d-m-Y', strtotime($row['tanggal_test'])) ?></td>
                                     <td><?= htmlspecialchars($row['no_rkm_medis']) ?></td>
                                     <td>
-                                        <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="<?= $is_occupational_specialist ? '1' : '0' ?>" data-recommendation-mode="edit">
+                                        <button type="button" class="btn btn-link p-0 text-left patient-napfa-preview" data-id="<?= (int)$row['id'] ?>" data-can-recommend="1" data-recommendation-mode="edit">
                                             <?= htmlspecialchars($row['nm_pasien']) ?>
                                         </button>
                                     </td>
@@ -1106,15 +1104,13 @@ $koneksi->close();
                                             <?= htmlspecialchars($row['display_category']) ?>
                                         </span>
                                     </td>
-                                    <?php if ($is_occupational_specialist): ?>
-                                        <td>
-                                            <?php if (trim((string)($row['rekomendasi'] ?? '')) === ''): ?>
-                                                <span class="badge badge-warning">Menunggu rekomendasi</span>
-                                            <?php else: ?>
-                                                <span class="badge badge-success">Sudah direkomendasikan</span>
-                                            <?php endif; ?>
-                                        </td>
-                                    <?php endif; ?>
+                                    <td>
+                                        <?php if (trim((string)($row['rekomendasi'] ?? '')) === ''): ?>
+                                            <span class="badge badge-warning">Menunggu rekomendasi</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-success">Sudah direkomendasikan</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="text-center action-buttons">
                                         <a href="cetak_napfa.php?registrasi_mcu_id=<?= $row['registrasi_mcu_id'] ?>" 
                                            class="btn btn-sm btn-success" target="_blank">
@@ -1154,7 +1150,6 @@ $koneksi->close();
     </div>
 </div>
 
-<?php if ($is_occupational_specialist): ?>
 <div class="modal fade" id="recommendationModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
@@ -1175,7 +1170,6 @@ $koneksi->close();
         </div>
     </div>
 </div>
-<?php endif; ?>
 
 <?php require_once 'footer_dokter.php'; ?>
 
